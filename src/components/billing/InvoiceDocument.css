@@ -1,0 +1,296 @@
+/* Aradhya Diagnostic — tax invoice layout (A4) */
+
+.invoice-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.invoice-document {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  width: 210mm;
+  min-height: 275mm;
+  margin: 0 auto;
+  padding: 11mm;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid #dbe6e3;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
+  color: #263536;
+}
+
+.invoice-watermark {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background: url('/aradhya-logo.jpeg') center / cover no-repeat;
+  opacity: 0.04;
+  pointer-events: none;
+}
+
+.invoice-document > * {
+  position: relative;
+  z-index: 1;
+}
+
+.invoice-document > .invoice-watermark {
+  position: absolute;
+  z-index: 0;
+}
+
+.invoice-content-body {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+.invoice-bottom-section {
+  margin-top: auto;
+  width: 100%;
+}
+
+.invoice-header {
+  display: grid;
+  grid-template-columns: 64px 1fr 150px;
+  gap: 14px;
+  align-items: center;
+  margin: 0;
+  padding: 0 0 10px;
+  background: none;
+  border-bottom: 3px solid #06775f;
+}
+
+.invoice-mark {
+  display: block;
+  width: 58px;
+  height: 58px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.invoice-mark img,
+.invoice-logo-img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  display: block;
+}
+
+.invoice-header h2 {
+  margin: 0;
+  color: #276959;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 25px;
+  letter-spacing: 0.6px;
+}
+
+.invoice-header p {
+  margin: 3px 0;
+  color: #566a69;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.invoice-title {
+  text-align: right;
+}
+
+.invoice-title b {
+  display: inline-block;
+  padding: 7px 10px;
+  border-radius: 4px;
+  background: #eaf5f1;
+  color: #1f6858;
+  font-size: 13px;
+  letter-spacing: 0.7px;
+}
+
+.invoice-title span {
+  display: block;
+  margin-top: 6px;
+  color: #5d6d6c;
+  font-size: 10px;
+}
+
+.invoice-info {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 15px 0;
+  padding: 11px;
+  border: 1px solid #dbe6e3;
+  border-radius: 6px;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.invoice-info p {
+  margin: 0;
+}
+
+.invoice-info strong {
+  display: inline-block;
+  min-width: 31mm;
+  color: #46605b;
+}
+
+.invoice-status {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font: 700 10px Arial, sans-serif;
+}
+
+.invoice-status.paid {
+  background: #ddf2e9;
+  color: #16614e;
+}
+
+.invoice-status.due {
+  background: #fff1d5;
+  color: #96620d;
+}
+
+.invoice-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.invoice-table th {
+  padding: 9px;
+  background: #06775f;
+  color: #fff;
+  font-size: 11px;
+  text-align: left;
+}
+
+.invoice-table th:last-child,
+.invoice-table td:last-child {
+  text-align: right;
+}
+
+.invoice-table td {
+  padding: 10px 9px;
+  border-bottom: 1px solid #dbe6e3;
+  font-size: 11px;
+}
+
+.invoice-table td small {
+  font-size: 9px;
+  color: #627372;
+}
+
+.invoice-table td:first-child {
+  width: 42px;
+  color: #66807b;
+}
+
+.invoice-summary {
+  width: 78mm;
+  margin: 13px 0 0 auto;
+  border-top: 2px solid #06775f;
+  font-size: 11px;
+}
+
+.invoice-summary p {
+  display: flex;
+  justify-content: space-between;
+  margin: 7px 0;
+}
+
+.invoice-summary .grand {
+  padding-top: 8px;
+  border-top: 1px solid #dbe6e3;
+  color: #1e6354;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.invoice-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-top: 48px;
+  padding-top: 10px;
+  border-top: 1px solid #dbe6e3;
+  color: #566a69;
+  font-size: 10px;
+}
+
+.invoice-foot b {
+  color: #263536;
+}
+
+.invoice-sign {
+  text-align: center;
+}
+
+.invoice-sign .doctor-signature-image {
+  display: block;
+  width: 100px;
+  height: 38px;
+  margin: 0 0 2px auto;
+  object-fit: contain;
+  filter: grayscale(1) contrast(8);
+  mix-blend-mode: multiply;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  body {
+    margin: 0;
+    padding: 0;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .invoice-stack {
+    gap: 0;
+  }
+
+  .invoice-document {
+    width: 210mm;
+    min-height: 297mm;
+    height: 297mm;
+    margin: 0;
+    padding: 11mm;
+    border: 0;
+    box-shadow: none;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .invoice-document:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .invoice-watermark {
+    opacity: 0.05;
+  }
+}
+
+@media (max-width: 760px) {
+  .invoice-document {
+    min-width: 680px;
+  }
+
+  .invoice-header {
+    grid-template-columns: 64px 1fr;
+  }
+
+  .invoice-title {
+    display: none;
+  }
+}
