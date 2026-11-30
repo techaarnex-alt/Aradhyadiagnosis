@@ -1,5 +1,6 @@
 import React from 'react';
 import { LuSlidersHorizontal } from 'react-icons/lu';
+import TestCategoryIcon from '../common/TestCategoryIcon';
 
 export const REQUIRED_CATEGORIES = [
   'All',
@@ -53,8 +54,8 @@ export default function CategoryNav({
               : `${catName}: ${testCount} tests (${paramCount} parameters)`;
 
             return (
-              <React.Fragment key={catName}>
                 <button
+                  key={catName}
                   type="button"
                   className={`category-nav-tab ${isActive ? 'active' : ''}`}
                   onClick={() => onSelectCategory(catName)}
@@ -62,6 +63,7 @@ export default function CategoryNav({
                   aria-selected={isActive}
                   title={title}
                 >
+                  <TestCategoryIcon category={catName} className="category-nav-icon" />
                   <span className="category-nav-label">{catName}</span>
                   <span className={`category-nav-badge ${isActive ? 'active' : ''}`}>
                     {testCount}
@@ -72,8 +74,6 @@ export default function CategoryNav({
                     </span>
                   )}
                 </button>
-                {catName === 'Clinical Pathology' && <div className="category-row-break" />}
-              </React.Fragment>
             );
           })}
         </div>

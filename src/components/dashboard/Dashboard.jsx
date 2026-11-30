@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { MdNotificationsActive } from 'react-icons/md';
 import { useApp } from '../../context/AppContext';
 import { patientName } from '../../utils/helpers';
 import './Dashboard.css';
@@ -14,15 +15,96 @@ export default function Dashboard() {
     latestReport,
     latestPatient,
     setView,
+    openReport,
+    canViewReportNotifications,
+    reportReadyNotifications,
+    reportNotificationsUnavailable,
   } = useApp();
+
+  const [showNotif, setShowNotif] = useState(false);
+  const notifRef = useRef(null);
+
+  // Close notifications dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setShowNotif(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
 
   return (
     <div className="page-container dashboard-container">
-      <header className="page-head">
+      <header className="page-head dashboard-head">
         <div>
           <span className="eyebrow">OPERATIONS / OVERVIEW</span>
         </div>
-        <button onClick={() => setView('patients')}>+ New patient</button>
+        <div className="dashboard-head-actions">
+          {canViewReportNotifications && (
+          <div className="dashboard-notif-wrapper" ref={notifRef}>
+            <button
+              type="button"
+              className="dashboard-notif-btn"
+              onClick={() => setShowNotif((prev) => !prev)}
+              title="Report notifications"
+              aria-label={`Report notifications, ${reportReadyNotifications.length} ready`}
+              aria-expanded={showNotif}
+            >
+              <MdNotificationsActive className="dashboard-notif-icon" />
+              {reportReadyNotifications.length > 0 && (
+                <span className="dashboard-notif-badge">{reportReadyNotifications.length}</span>
+              )}
+            </button>
+
+            {showNotif && (
+              <div className="dashboard-notif-dropdown">
+                <div className="dashboard-notif-dropdown-header">
+                  <span>Online reports ready</span>
+                </div>
+                <div className="dashboard-notif-dropdown-body">
+                  {reportNotificationsUnavailable && (
+                    <p className="dashboard-notif-empty">Could not refresh notifications. Retrying automatically.</p>
+                  )}
+                  {!reportNotificationsUnavailable && reportReadyNotifications.length === 0 && (
+                    <p className="dashboard-notif-empty">No online reports ready.</p>
+                  )}
+                  {reportReadyNotifications.map((notification) => (
+                  <button
+                    type="button"
+                    key={notification._id}
+                    className="dashboard-notif-item"
+                    onClick={() => {
+                      setShowNotif(false);
+                      const report = data.reports.find((item) =>
+                        (item.backendId || item.id) === notification._id && item.status === 'Final'
+                      );
+                      if (report) openReport(report);
+                      else setView('reports');
+                    }}
+                  >
+                    <div className="dashboard-notif-dot" />
+                    <div className="dashboard-notif-info">
+                      <div className="dashboard-notif-title">
+                        {notification.patientName}
+                      </div>
+                      <div className="dashboard-notif-desc">
+                        {notification.reportNumber} · Report ready
+                      </div>
+                    </div>
+                  </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          )}
+
+          <button onClick={() => setView('patients')}>+ New patient</button>
+        </div>
       </header>
 
       <section className="metrics dashboard-metrics">

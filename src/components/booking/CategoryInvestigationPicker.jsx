@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { api } from '../../api';
+import TestCategoryIcon from '../common/TestCategoryIcon';
 import './CategoryInvestigationPicker.css';
 
 export default function CategoryInvestigationPicker({
@@ -42,7 +43,7 @@ export default function CategoryInvestigationPicker({
         if (Array.isArray(groupsData) && groupsData.length > 0) {
           setTestGroupsList(groupsData);
           if (!activeCategory) {
-            setActiveCategory(groupsData[0].name);
+            setActiveCategory('All');
           }
         }
 
@@ -68,10 +69,10 @@ export default function CategoryInvestigationPicker({
     };
   }, []);
 
-  // Ensure an active category is selected once groups are loaded
+  // Ensure 'All' category is selected once groups are loaded
   useEffect(() => {
     if (!activeCategory && testGroupsList.length > 0) {
-      setActiveCategory(testGroupsList[0].name);
+      setActiveCategory('All');
     }
   }, [testGroupsList, activeCategory]);
 
@@ -88,30 +89,23 @@ export default function CategoryInvestigationPicker({
     };
   }, []);
 
-  // Find active group object from API data
-  const activeGroup = useMemo(() => {
-    if (!activeCategory) return null;
-    return testGroupsList.find(
-      (g) => (g.name || '').toLowerCase() === activeCategory.toLowerCase()
-    );
-  }, [testGroupsList, activeCategory]);
-
-  // Extract all tests for the active category directly from API response
-  const activeGroupTests = useMemo(() => {
-    if (!activeGroup) return [];
-
+  // Helper to extract all tests from a specific test group
+  const extractGroupTests = (group) => {
+    if (!group) return [];
     const tests = [];
     const seen = new Set();
+    const groupName = group.name || '';
+    const groupId = group.backendId || group._id;
 
-    // 1. From activeGroup.tests (nested tests array from /api/v1/test-groups)
-    if (Array.isArray(activeGroup.tests)) {
-      activeGroup.tests.forEach((t) => {
+    // 1. From group.tests (nested tests array from /api/v1/test-groups)
+    if (Array.isArray(group.tests)) {
+      group.tests.forEach((t) => {
         if (!t) return;
-        const name = typeof t === 'string' ? t : t.name || t.investigation;
-        // Skip invalid/unnamed tests (e.g. order 31 where name is null)
-        if (!name || typeof name !== 'string' || !name.trim()) return;
+        const name = typeof t === 'string' ? t.trim() : (t.name || t.investigation || '').trim();
+        // Skip invalid/unnamed tests
+        if (!name) return;
 
-        const lower = name.trim().toLowerCase();
+        const lower = name.toLowerCase();
         if (seen.has(lower)) return;
         seen.add(lower);
 
@@ -185,9 +179,9 @@ export default function CategoryInvestigationPicker({
 
         tests.push({
           id: typeof t === 'object' ? String(t.id || t._id || lower) : lower,
-          name: name.trim(),
-          category: activeGroup.name,
-          categoryId: activeGroup.backendId || activeGroup._id,
+          name: name,
+          category: groupName,
+          categoryId: groupId,
           rate,
           unit:
             (typeof t === 'object' && t.unit) ||
@@ -201,9 +195,9 @@ export default function CategoryInvestigationPicker({
       });
     }
 
-    // 2. From activeGroup.panels if present
-    if (Array.isArray(activeGroup.panels)) {
-      activeGroup.panels.forEach((p) => {
+    // 2. From group.panels if present
+    if (Array.isArray(group.panels)) {
+      group.panels.forEach((p) => {
         if (!p || !p.name) return;
         const lower = p.name.trim().toLowerCase();
         if (seen.has(lower)) return;
@@ -216,15 +210,16 @@ export default function CategoryInvestigationPicker({
         tests.push({
           id: p.id || p._id || lower,
           name: p.name.trim(),
-          category: activeGroup.name,
+          category: groupName,
+          categoryId: groupId,
           rate,
         });
       });
     }
 
-    // 3. Fallback from activeGroup.testNames if tests array was not populated
-    if (!tests.length && Array.isArray(activeGroup.testNames)) {
-      activeGroup.testNames.forEach((rawName) => {
+    // 3. Fallback from group.testNames if tests array was not populated
+    if (!tests.length && Array.isArray(group.testNames)) {
+      group.testNames.forEach((rawName) => {
         if (!rawName || typeof rawName !== 'string' || !rawName.trim()) return;
         const lower = rawName.trim().toLowerCase();
         if (seen.has(lower)) return;
@@ -237,22 +232,83 @@ export default function CategoryInvestigationPicker({
         tests.push({
           id: lower,
           name: rawName.trim(),
-          category: activeGroup.name,
+          category: groupName,
+          categoryId: groupId,
           rate,
         });
       });
     }
 
-    // Sort alphabetically so tests appear in natural A-Z order
+    return tests;
+  };
+
+  // Total count of all tests and nested parameters across all categories (matching Test Catalogue)
+  const { totalAllTestsCount, totalAllParamsCount } = useMemo(() => {
+    let tCount = 0;
+    let pCount = 0;
+    testGroupsList.forEach((g) => {
+      if (Array.isArray(g.tests)) {
+        g.tests.forEach((t) => {
+          if (!t) return;
+          const name = typeof t === 'string' ? t.trim() : (t.name || t.investigation || '').trim();
+          if (name) {
+            tCount++;
+            if (Array.isArray(t.parameters) && t.parameters.length > 0) {
+              pCount += t.parameters.length;
+            } else {
+              pCount += 1;
+            }
+          }
+        });
+      } else if (Array.isArray(g.testNames)) {
+        tCount += g.testNames.filter(Boolean).length;
+        pCount += g.testNames.filter(Boolean).length;
+      }
+    });
+    return { totalAllTestsCount: tCount, totalAllParamsCount: pCount };
+  }, [testGroupsList]);
+
+  // Find active group object from API data (null when 'All' is selected)
+  const activeGroup = useMemo(() => {
+    if (!activeCategory || activeCategory === 'All') return null;
+    return testGroupsList.find(
+      (g) => (g.name || '').toLowerCase() === activeCategory.toLowerCase()
+    );
+  }, [testGroupsList, activeCategory]);
+
+  // Extract all tests for the active category directly, or ALL categories when activeCategory === 'All'
+  const activeGroupTests = useMemo(() => {
+    if (activeCategory === 'All') {
+      const allTests = [];
+      const seen = new Set();
+      testGroupsList.forEach((group) => {
+        const tests = extractGroupTests(group);
+        tests.forEach((t) => {
+          const key = `${t.category}-${t.name}`.toLowerCase();
+          if (!seen.has(key)) {
+            seen.add(key);
+            allTests.push(t);
+          }
+        });
+      });
+      allTests.sort((a, b) => a.name.localeCompare(b.name));
+      return allTests;
+    }
+
+    if (!activeGroup) return [];
+    const tests = extractGroupTests(activeGroup);
     tests.sort((a, b) => a.name.localeCompare(b.name));
     return tests;
-  }, [activeGroup, catalogue, testsLookupMap]);
+  }, [activeCategory, activeGroup, testGroupsList, catalogue, testsLookupMap]);
 
-  // Filter tests inside active category by search input
+  // Filter tests inside active category (or all categories) by search input
   const filteredTests = useMemo(() => {
     if (!searchQuery.trim()) return activeGroupTests;
     const q = searchQuery.toLowerCase().trim();
-    return activeGroupTests.filter((t) => t.name.toLowerCase().includes(q));
+    return activeGroupTests.filter((t) =>
+      t.name.toLowerCase().includes(q) ||
+      (t.category && t.category.toLowerCase().includes(q))
+    );
   }, [activeGroupTests, searchQuery]);
 
   // Click on category button: selects the group, does NOT open dropdown yet
@@ -352,8 +408,27 @@ export default function CategoryInvestigationPicker({
         isFocused ? 'is-dropdown-open' : ''
       }`}
     >
-      {/* 1. Category Buttons Fetched 100% Dynamically from /api/v1/test-groups */}
+      {/* 1. Category Buttons Fetched 100% Dynamically from /api/v1/test-groups with 'All' Option */}
       <div className="category-pills-grid" role="tablist">
+        {/* 'All' Button containing all individual tests across all categories */}
+        <button
+          type="button"
+          className={`category-pill-btn ${activeCategory === 'All' ? 'is-active' : ''}`}
+          onClick={() => handleCategoryClick('All')}
+          title={`All Categories: ${totalAllTestsCount} individual tests`}
+        >
+          <TestCategoryIcon category="All" className="category-pill-icon" />
+          <span className="category-pill-name">All</span>
+          {totalAllTestsCount > 0 && (
+            <span className="category-pill-count">{totalAllTestsCount}</span>
+          )}
+          {totalAllParamsCount > 0 && (
+            <span className="category-pill-subcount" title={`${totalAllParamsCount} nested parameters`}>
+              {totalAllParamsCount}p
+            </span>
+          )}
+        </button>
+
         {loadingGroups && testGroupsList.length === 0 ? (
           <span className="categories-loading-hint">Loading test groups from API...</span>
         ) : (
@@ -382,6 +457,7 @@ export default function CategoryInvestigationPicker({
                 onClick={() => handleCategoryClick(groupName)}
                 title={`${groupName} (${count} tests)`}
               >
+                <TestCategoryIcon category={groupName} className="category-pill-icon" />
                 <span className="category-pill-name">{groupName}</span>
                 {count > 0 && <span className="category-pill-count">{count}</span>}
               </button>
@@ -396,8 +472,15 @@ export default function CategoryInvestigationPicker({
         ref={containerRef}
       >
         <div className="lab-investigations-header-row">
-          <label className="lab-investigations-label">Lab Investigations</label>
-          {activeCategory && activeGroupTests.length > 0 && (
+          <label className="lab-investigations-label">
+            Lab Investigations
+            {activeCategory === 'All' && (
+              <span className="all-tests-hint" style={{ fontSize: '12px', color: '#648b84', fontWeight: 500, marginLeft: '6px' }}>
+                (All {activeGroupTests.length} tests)
+              </span>
+            )}
+          </label>
+          {activeCategory !== 'All' && activeCategory && activeGroupTests.length > 0 && (
             <button
               type="button"
               className={`category-add-all-quick-btn ${isAllCategorySelected ? 'is-selected' : ''}`}
@@ -466,9 +549,13 @@ export default function CategoryInvestigationPicker({
             className="lab-investigations-search-input"
             placeholder={
               selectedTests.length === 0
-                ? activeCategory
+                ? activeCategory === 'All'
+                  ? 'Search any individual test across all categories (e.g. Hemoglobin, TLC, Creatinine, Lipid, CBC)...'
+                  : activeCategory
                   ? `Click here to choose ${activeCategory} tests...`
                   : 'Click here to choose investigations...'
+                : activeCategory === 'All'
+                ? 'Search and add another test...'
                 : `Add another test from ${activeCategory}...`
             }
             value={searchQuery}
@@ -481,25 +568,31 @@ export default function CategoryInvestigationPicker({
         {isFocused && activeCategory && (
           <div className="investigations-dropdown-menu">
             <div className="dropdown-category-header">
-              <span>{activeCategory} Investigations ({activeGroupTests.length} tests)</span>
+              <span>
+                {activeCategory === 'All'
+                  ? `All Individual Investigations (${activeGroupTests.length} tests)`
+                  : `${activeCategory} Investigations (${activeGroupTests.length} tests)`}
+              </span>
               <div className="dropdown-header-actions">
-                <button
-                  type="button"
-                  className={`dropdown-select-all-btn ${isAllCategorySelected ? 'is-selected' : ''}`}
-                  onMouseDown={(e) => {
-                    e.preventDefault(); // prevent input blur before selection
-                    handleToggleAllCategory();
-                  }}
-                  title={
-                    isAllCategorySelected
-                      ? `Remove all ${activeCategory} tests`
-                      : `Add all ${activeCategory} tests (${activeGroupTests.length})`
-                  }
-                >
-                  {isAllCategorySelected
-                    ? '✓ All added (Remove all)'
-                    : `+ Add all ${activeCategory} tests (${activeGroupTests.length})`}
-                </button>
+                {activeCategory !== 'All' && (
+                  <button
+                    type="button"
+                    className={`dropdown-select-all-btn ${isAllCategorySelected ? 'is-selected' : ''}`}
+                    onMouseDown={(e) => {
+                      e.preventDefault(); // prevent input blur before selection
+                      handleToggleAllCategory();
+                    }}
+                    title={
+                      isAllCategorySelected
+                        ? `Remove all ${activeCategory} tests`
+                        : `Add all ${activeCategory} tests (${activeGroupTests.length})`
+                    }
+                  >
+                    {isAllCategorySelected
+                      ? '✓ All added (Remove all)'
+                      : `+ Add all ${activeCategory} tests (${activeGroupTests.length})`}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="dropdown-close-btn"
@@ -520,23 +613,30 @@ export default function CategoryInvestigationPicker({
 
                   return (
                     <div
-                      key={test.id || test.name}
+                      key={`${test.category || ''}-${test.id || test.name}`}
                       className={`dropdown-test-item ${isSelected ? 'is-selected' : ''}`}
                       onMouseDown={(e) => {
                         e.preventDefault(); // prevent input blur before selection
                         handleToggleTest(test);
                       }}
                     >
-                      <span className="test-item-title">
-                        {test.name} (Rs.{test.rate})
-                      </span>
+                      <div className="test-item-left">
+                        <span className="test-item-title">
+                          {test.name} <span className="test-item-rate">(Rs.{test.rate})</span>
+                        </span>
+                        {test.category && (
+                          <span className="test-item-category-tag">
+                            {test.category}
+                          </span>
+                        )}
+                      </div>
                       {isSelected && <span className="test-item-check">✓</span>}
                     </div>
                   );
                 })
               ) : (
                 <div className="dropdown-empty-item">
-                  No tests found in {activeCategory} matching "{searchQuery}".
+                  No tests found{activeCategory !== 'All' ? ` in ${activeCategory}` : ''} matching "{searchQuery}".
                 </div>
               )}
             </div>

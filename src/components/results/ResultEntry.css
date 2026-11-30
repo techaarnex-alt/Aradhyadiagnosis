@@ -5,6 +5,25 @@
   box-sizing: border-box !important;
 }
 
+.result-entry-back {
+  margin-bottom: 16px;
+}
+
+.result-queue-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.result-queue-header label {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 360px);
+}
+
 .result-form.panel {
   background: #ffffff !important;
   border: 1px solid #dcf0ed !important;
@@ -67,6 +86,26 @@
   border-radius: 6px;
   font-size: 13.5px;
   box-sizing: border-box;
+}
+
+.result-observed-field {
+  display: grid;
+  grid-template-columns: 1em minmax(0, 1fr);
+  align-items: center;
+  column-gap: 6px;
+}
+
+.result-observed-field > :is(input, select, textarea) {
+  grid-column: 2;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.result-range-flag {
+  grid-column: 1;
+  color: #9f1239;
+  font-weight: 700;
 }
 
 .result-table input:disabled {

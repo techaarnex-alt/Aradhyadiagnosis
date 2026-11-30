@@ -246,6 +246,34 @@
   font-weight: 700;
 }
 
+/* observed value with abnormal flag (H / L) */
+.report-observed {
+  display: grid;
+  grid-template-columns: 1em minmax(0, 1fr);
+  column-gap: 0.7em;
+  align-items: baseline;
+  text-align: left;
+}
+
+.report-observed-flag {
+  grid-column: 1;
+  text-align: center;
+  font-weight: 700;
+}
+
+.report-observed-value {
+  grid-column: 2;
+}
+
+/* abnormal rows: whole row bold */
+.ar-report-table tr.out-of-range td {
+  font-weight: 700;
+}
+
+.ar-report-table tbody tr.out-of-range td:first-child .report-test-name {
+  font-weight: 700;
+}
+
 /* biological reference range: Arial 9.5px */
 .ar-report-table td:nth-child(4) {
   font-size: 9.5px;

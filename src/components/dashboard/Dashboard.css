@@ -5,6 +5,175 @@
   box-sizing: border-box !important;
 }
 
+/* Header Action Bar: Notification Bell on left side of + New Patient */
+.dashboard-head-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.dashboard-notif-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.dashboard-notif-btn {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 42px !important;
+  height: 42px !important;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  background: #ffffff !important;
+  border: 1px solid #dcf0ed !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04) !important;
+  cursor: pointer !important;
+  transition: all 0.18s ease !important;
+}
+
+.dashboard-notif-btn:hover {
+  background: #f8fcfb !important;
+  border-color: #a6eadf !important;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.14) !important;
+  transform: translateY(-1px) !important;
+}
+
+.dashboard-notif-btn:active {
+  transform: translateY(0) !important;
+}
+
+.dashboard-notif-icon {
+  /* color: linear-gradient(135deg, #08a58c, #07a48d); */
+  font-size: 26px !important;
+  color: #08a58c !important;
+  /* Vivid Blue matching media_1796016904399_938238cd.png */
+  transition: transform 0.15s ease;
+}
+
+.dashboard-notif-btn:hover .dashboard-notif-icon {
+  transform: scale(1.08);
+}
+
+.dashboard-notif-badge {
+  position: absolute !important;
+  top: 3px !important;
+  right: 3px !important;
+  min-width: 18px !important;
+  height: 18px !important;
+  border-radius: 9999px !important;
+  background: #dc2626 !important;
+  /* Vivid Red circle badge */
+  border: 2px solid #ffffff !important;
+  color: #ffffff !important;
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25) !important;
+  padding: 0 2px !important;
+}
+
+/* Notification Dropdown Popover */
+.dashboard-notif-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 290px;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #e2f0ee;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08);
+  z-index: 100;
+  overflow: hidden;
+  animation: notifFadeIn 0.15s ease-out;
+}
+
+@keyframes notifFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dashboard-notif-dropdown-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f1f9f8;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #09302a;
+}
+
+.dashboard-notif-dropdown-body {
+  padding: 6px 0;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.dashboard-notif-empty {
+  margin: 0;
+  padding: 10px 16px;
+  color: #648b84;
+  font-size: 13px;
+}
+
+.dashboard-notif-dropdown .dashboard-notif-item {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.dashboard-notif-dropdown .dashboard-notif-item:hover {
+  background: #f8fcfb;
+}
+
+.dashboard-notif-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0bd1a9;
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+
+.dashboard-notif-info {
+  flex: 1;
+}
+
+.dashboard-notif-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0d4c42;
+  margin-bottom: 2px;
+}
+
+.dashboard-notif-desc {
+  font-size: 11.5px;
+  color: #648b84;
+  line-height: 1.4;
+}
+
 .metrics.dashboard-metrics {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

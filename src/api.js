@@ -41,6 +41,15 @@ const handleResponse = async (res) => {
 };
 
 export const api = {
+  async getReportReadyNotifications(signal) {
+    const res = await fetch(`${API_BASE}/dashboard/report-notifications`, {
+      headers: getAuthHeaders(),
+      cache: 'no-store',
+      signal,
+    });
+    return handleResponse(res);
+  },
+
   async login(identifier, password) {
     const clean = String(identifier || '').trim();
     const isEmail = clean.includes('@');

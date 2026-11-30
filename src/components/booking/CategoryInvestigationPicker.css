@@ -50,6 +50,10 @@
   box-shadow: 0 3px 10px rgba(11, 209, 169, 0.3) !important;
 }
 
+.category-pill-icon {
+  flex: 0 0 auto;
+}
+
 .category-pill-name {
   font-size: 13px;
   font-weight: 600;
@@ -69,6 +73,24 @@
 }
 
 .category-pill-btn.is-active .category-pill-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+.category-pill-subcount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.05);
+  color: #648b84;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.category-pill-btn.is-active .category-pill-subcount {
   background: rgba(255, 255, 255, 0.25);
   color: #ffffff;
 }
@@ -353,6 +375,43 @@
 .dropdown-test-item.is-selected:hover {
   background-color: #0bd1a9;
   color: #ffffff;
+}
+
+.test-item-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.test-item-category-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: #f1f9f8;
+  color: #476963;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid #e2f0ee;
+  transition: all 0.1s ease;
+}
+
+.dropdown-test-item:hover .test-item-category-tag {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.dropdown-test-item.is-selected .test-item-category-tag {
+  background: #e1f8f4;
+  color: #08c5a9;
+  border-color: #caf3ec;
+}
+
+.dropdown-test-item.is-selected:hover .test-item-category-tag {
+  background: rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.5);
 }
 
 .test-item-title {

@@ -8,6 +8,7 @@ import {
   LuCircleAlert,
 } from 'react-icons/lu';
 import { patientName, date, sortTestsByCatalogueOrder } from '../../utils/helpers';
+import { getResultFlag, qualitativeOptions } from '../../utils/referenceRange';
 import { useApp } from '../../context/AppContext';
 
 export default function ResultForm({ report, patient, onFinalise }) {
@@ -263,6 +264,8 @@ export default function ResultForm({ report, patient, onFinalise }) {
               };
               const isDragging = dragIndex === index;
               const isOver = dragOverIndex === index;
+              const flag = getResultFlag(currentVals.value, test.range, test.alertable, patient?.gender);
+              const options = qualitativeOptions(test.range, test.inputType);
 
               return (
                 <tr
@@ -332,29 +335,53 @@ export default function ResultForm({ report, patient, onFinalise }) {
                     )}
                   </td>
                   <td>
-                    {test.testType === 'document' || test.inputType === 'multiline' ? (
-                      <textarea
-                        name={test.name}
-                        value={currentVals.value}
-                        rows={3}
-                        onChange={(e) =>
-                          updateFieldValue(rowKey, 'value', e.target.value)
-                        }
-                        placeholder="Enter narrative findings..."
-                        style={{ width: '100%', fontSize: '12px', padding: '6px' }}
-                        required
-                      />
-                    ) : (
-                      <input
-                        name={test.name}
-                        value={currentVals.value}
-                        onChange={(e) =>
-                          updateFieldValue(rowKey, 'value', e.target.value)
-                        }
-                        placeholder="Enter result"
-                        required
-                      />
-                    )}
+                    <div className="result-observed-field">
+                      {flag && (
+                        <strong
+                          className="result-range-flag"
+                          title={flag === 'L' ? 'Low' : flag === 'H' ? 'High' : 'Abnormal'}
+                        >
+                          {flag}
+                        </strong>
+                      )}
+                      {test.testType === 'document' || test.inputType === 'multiline' ? (
+                        <textarea
+                          name={test.name}
+                          value={currentVals.value}
+                          rows={3}
+                          onChange={(e) =>
+                            updateFieldValue(rowKey, 'value', e.target.value)
+                          }
+                          placeholder="Enter narrative findings..."
+                          style={{ width: '100%', fontSize: '12px', padding: '6px' }}
+                          required
+                        />
+                      ) : options.length ? (
+                        <select
+                          name={test.name}
+                          aria-label={test.name + ' result'}
+                          value={currentVals.value}
+                          onChange={(e) => updateFieldValue(rowKey, 'value', e.target.value)}
+                          required
+                        >
+                          <option value="">Select result</option>
+                          {currentVals.value && !options.includes(currentVals.value) && (
+                            <option value={currentVals.value}>{currentVals.value}</option>
+                          )}
+                          {options.map((option) => <option key={option}>{option}</option>)}
+                        </select>
+                      ) : (
+                        <input
+                          name={test.name}
+                          value={currentVals.value}
+                          onChange={(e) =>
+                            updateFieldValue(rowKey, 'value', e.target.value)
+                          }
+                          placeholder="Enter result"
+                          required
+                        />
+                      )}
+                    </div>
                   </td>
                   <td>
                     <input

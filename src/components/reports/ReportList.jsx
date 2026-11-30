@@ -19,7 +19,14 @@ function allInvestigations(tests = []) {
     .join(', ');
 }
 
-export default function ReportList({ reports, patients, onOpen, onResults, onEdit }) {
+export default function ReportList({
+  reports,
+  patients,
+  onOpen,
+  onResults,
+  onEdit,
+  emptyMessage = 'No reports created yet.',
+}) {
   return (
     <div className="table-scroll">
       <table className="app-table">
@@ -38,7 +45,7 @@ export default function ReportList({ reports, patients, onOpen, onResults, onEdi
             reports.map((report) => {
               const patient = patients.find(
                 (item) => item.id === report.patientId
-              );
+              ) || report.patientSnapshot;
               return (
                 <tr key={report.id}>
                   <td>
@@ -105,7 +112,7 @@ export default function ReportList({ reports, patients, onOpen, onResults, onEdi
           ) : (
             <tr>
               <td colSpan="6" className="empty">
-                No reports created yet.
+                {emptyMessage}
               </td>
             </tr>
           )}

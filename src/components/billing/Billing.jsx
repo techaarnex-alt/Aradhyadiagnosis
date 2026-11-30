@@ -3,6 +3,8 @@ import { useApp } from '../../context/AppContext';
 import { patientName } from '../../utils/helpers';
 import './Billing.css';
 
+const BILLS_PER_PAGE = 10;
+
 export default function Billing({
   reports: propReports,
   patients: propPatients,
@@ -27,6 +29,8 @@ export default function Billing({
   });
 
   const [patientFilter, setPatientFilter] = useState('');
+  const [registerSearch, setRegisterSearch] = useState('');
+  const [registerPage, setRegisterPage] = useState(1);
   const [justCollectedId, setJustCollectedId] = useState(null);
 
   const activeReport =
@@ -45,9 +49,9 @@ export default function Billing({
 
   const isCollected = Boolean(
     activeReport &&
-      ((activeReport.id === justCollectedId && currentDue === 0) ||
-        (activeReport.isCollected && currentDue === 0) ||
-        (prevPaid > 0 && currentDue === 0))
+    ((activeReport.id === justCollectedId && currentDue === 0) ||
+      (activeReport.isCollected && currentDue === 0) ||
+      (prevPaid > 0 && currentDue === 0))
   );
 
   const [total, setTotal] = useState(() =>
@@ -171,6 +175,18 @@ export default function Billing({
 
   const filteredPending = pendingReports.filter(filterMatch);
   const filteredSettled = settledReports.filter(filterMatch);
+
+  const patientsById = new Map(patients.map((patient) => [patient.id, patient]));
+  const registerQuery = registerSearch.trim().toLowerCase();
+  const matchingBills = reports.filter((report) => {
+    const patient = patientsById.get(report.patientId) || report.patientSnapshot;
+    return [report.number, patientName(patient), patient?.patientNumber || report.patientId, patient?.mobile]
+      .some((field) => String(field ?? '').toLowerCase().includes(registerQuery));
+  });
+  const registerPageCount = Math.max(1, Math.ceil(matchingBills.length / BILLS_PER_PAGE));
+  const currentRegisterPage = Math.min(registerPage, registerPageCount);
+  const registerStart = (currentRegisterPage - 1) * BILLS_PER_PAGE;
+  const visibleBills = matchingBills.slice(registerStart, registerStart + BILLS_PER_PAGE);
 
   return (
     <div className="billing-section-container">
@@ -442,18 +458,16 @@ export default function Billing({
               type="text"
               readOnly
               value={dueString}
-              className={`billing-due-input ${
-                liveRemainingDue === 0 ? 'billing-due-input-cleared' : ''
-              }`}
+              className={`billing-due-input ${liveRemainingDue === 0 ? 'billing-due-input-cleared' : ''
+                }`}
             />
           </div>
 
           <div className="billing-receipt-actions">
             <button
               type="submit"
-              className={`billing-btn-save ${
-                isCollected ? 'billing-btn-collected' : ''
-              }`}
+              className={`billing-btn-save ${isCollected ? 'billing-btn-collected' : ''
+                }`}
               disabled={isCollected || !activeReport || numCollecting <= 0}
               title={
                 isCollected
@@ -464,10 +478,10 @@ export default function Billing({
               {isCollected
                 ? '✓ Paid in Full'
                 : prevPaid > 0
-                ? `Collect Due ₹${numCollecting.toFixed(2)}`
-                : liveRemainingDue > 0
-                ? `Collect ₹${numCollecting.toFixed(2)} (Partial Payment)`
-                : `Collect ₹${numCollecting.toFixed(2)} (Full Payment)`}
+                  ? `Collect Due ₹${numCollecting.toFixed(2)}`
+                  : liveRemainingDue > 0
+                    ? `Collect ₹${numCollecting.toFixed(2)} (Partial Payment)`
+                    : `Collect ₹${numCollecting.toFixed(2)} (Full Payment)`}
             </button>
             <button
               type="button"
@@ -476,10 +490,10 @@ export default function Billing({
               title={
                 currentDue > 0
                   ? `Cannot generate invoice: Outstanding balance due of ₹${currentDue.toFixed(
-                      2
-                    )}. Complete full payment to generate the ₹${reportFee.toFixed(
-                      2
-                    )} Tax Invoice.`
+                    2
+                  )}. Complete full payment to generate the ₹${reportFee.toFixed(
+                    2
+                  )} Tax Invoice.`
                   : `View or print full ₹${reportFee.toFixed(2)} Tax Invoice`
               }
               onClick={() => onInvoice(activeReport)}
@@ -515,15 +529,22 @@ export default function Billing({
 
       <section className="panel billing-table-panel">
         <header className="billing-table-header">
-          <div>
-            <h2>Collection register</h2>
-            <p>
-              Click any patient row to review details, collect pending due or
-              view full Tax Invoice.
-            </p>
-          </div>
-          <span className="directory-count">{reports.length} bills</span>
+
+          <span className="directory-count">{matchingBills.length} bills</span>
         </header>
+
+        <label className="billing-register-search">
+          <span>Search bills</span>
+          <input
+            type="search"
+            placeholder="Patient name, ID, mobile or report number"
+            value={registerSearch}
+            onChange={(event) => {
+              setRegisterSearch(event.target.value);
+              setRegisterPage(1);
+            }}
+          />
+        </label>
 
         <div className="table-scroll">
           <table className="app-table billing-table">
@@ -540,15 +561,13 @@ export default function Billing({
               </tr>
             </thead>
             <tbody>
-              {reports.length ? (
-                reports.map((report) => {
+              {visibleBills.length ? (
+                visibleBills.map((report) => {
                   const feeNum = Number(report.fee || 0);
                   const discNum = Number(report.discount || 0);
                   const paidNum = Number(report.paid || 0);
                   const reportDue = Math.max(0, feeNum - discNum - paidNum);
-                  const patient = patients.find(
-                    (p) => p.id === report.patientId
-                  );
+                  const patient = patientsById.get(report.patientId) || report.patientSnapshot;
                   const isSelected = report.id === activeReport?.id;
                   return (
                     <tr
@@ -598,11 +617,11 @@ export default function Billing({
                           title={
                             reportDue > 0
                               ? `Cannot generate invoice: Collect balance due of ₹${reportDue.toFixed(
-                                  2
-                                )} first`
+                                2
+                              )} first`
                               : `View or print full ₹${feeNum.toFixed(
-                                  2
-                                )} Tax Invoice`
+                                2
+                              )} Tax Invoice`
                           }
                           onClick={() => onInvoice(report)}
                         >
@@ -615,14 +634,35 @@ export default function Billing({
               ) : (
                 <tr>
                   <td colSpan="8" className="empty">
-                    No billing records yet. Book tests for a patient to create a
-                    bill.
+                    {registerQuery
+                      ? 'No bills match your search.'
+                      : 'No billing records yet. Book tests for a patient to create a bill.'}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+        {matchingBills.length > 0 && (
+          <nav className="billing-register-pagination" aria-label="Collection register pagination">
+            <div className="billing-register-page-controls">
+              <button type="button" disabled={currentRegisterPage === 1}
+                onClick={() => setRegisterPage(currentRegisterPage - 1)}>
+                <span aria-hidden="true">‹</span> Previous
+              </button>
+              <span className="billing-register-page-number" aria-live="polite">
+                Page {currentRegisterPage} of {registerPageCount}
+              </span>
+              <button type="button" disabled={currentRegisterPage === registerPageCount}
+                onClick={() => setRegisterPage(currentRegisterPage + 1)}>
+                Next <span aria-hidden="true">›</span>
+              </button>
+            </div>
+            <div className="billing-register-page-summary">
+              Showing <b>{registerStart + 1}–{registerStart + visibleBills.length}</b> of <b>{matchingBills.length}</b> bills
+            </div>
+          </nav>
+        )}
       </section>
     </div>
   );

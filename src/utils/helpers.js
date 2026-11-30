@@ -201,30 +201,6 @@ export const mergeDoctors = (savedDoctors = []) => {
   return Array.from(map.values());
 };
 
-export const isOutsideReferenceRange = (test) => {
-  if (test.alertable === false) return false;
-  const observed = numberFrom(test.value);
-  const range = String(test.range ?? '');
-  if (!Number.isFinite(observed) || !range) return false;
-
-  const upperLimit = range.match(/[<≤]\s*(\d*\.?\d+)/);
-  if (upperLimit) return observed > Number(upperLimit[1]);
-
-  const lowerLimit = range.match(/[>≥]\s*(\d*\.?\d+)/);
-  if (lowerLimit) return observed < Number(lowerLimit[1]);
-
-  const intervals = [
-    ...range.matchAll(/(\d*\.?\d+)\s*(?:–|-|to)\s*(\d*\.?\d+)/gi),
-  ]
-    .map((match) => [Number(match[1]), Number(match[2])])
-    .filter(([low, high]) => Number.isFinite(low) && Number.isFinite(high));
-  if (intervals.length === 1)
-    return observed < intervals[0][0] || observed > intervals[0][1];
-  return intervals.length
-    ? observed > Math.max(...intervals.map(([, high]) => high))
-    : false;
-};
-
 export const normalise = (value = {}) => ({
   catalogueVersion: CATALOGUE_VERSION,
   patients: Array.isArray(value.patients)

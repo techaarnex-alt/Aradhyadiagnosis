@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../api';
+import { parameterDragHandle, parameterDropHandlers, reorderParameters } from './parameterOrder';
 import {
   LuArrowLeft,
+  LuGripVertical,
   LuPencil,
   LuCheck,
   LuX,
@@ -24,11 +26,16 @@ export default function TestView({
   const [test, setTest] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [orderedParameters, setOrderedParameters] = useState(null);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [orderMessage, setOrderMessage] = useState('');
 
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
     setError('');
+    setOrderedParameters(null);
+    setOrderMessage('');
 
     api.getCatalogueTest(testId)
       .then((data) => {
@@ -74,7 +81,27 @@ export default function TestView({
     );
   }
 
-  const parameters = Array.isArray(test.parameters) ? test.parameters : [];
+  const parameters = orderedParameters || test.parameters || [];
+  const moveParameter = (from, to) => {
+    const next = reorderParameters(parameters, from, to);
+    if (next === parameters) return;
+    setOrderMessage('');
+    setOrderedParameters(next);
+  };
+  const saveParameterOrder = async () => {
+    setSavingOrder(true);
+    setOrderMessage('');
+    try {
+      const updated = await api.reorderTestParameters(testId, parameters.map((param) => param.id || param._id));
+      setTest(updated);
+      setOrderedParameters(null);
+      setOrderMessage('Parameter order saved.');
+    } catch (err) {
+      setOrderMessage(err.message || 'Could not save parameter order.');
+    } finally {
+      setSavingOrder(false);
+    }
+  };
   const isMultiParam = test.testType === 'multi_parameter' || test.testType === 'panel' || parameters.length > 1;
 
   return (
@@ -232,6 +259,12 @@ export default function TestView({
           </span>
         </div>
 
+        {orderedParameters && (
+          <button type="button" className="cat-btn-secondary" onClick={saveParameterOrder} disabled={savingOrder}>
+            Save parameter order
+          </button>
+        )}
+        {orderMessage && <p role="status">{orderMessage}</p>}
         {parameters.length > 0 ? (
           <div className="table-scroll">
             <table className="app-table catalogue-parameters-table">
@@ -254,9 +287,12 @@ export default function TestView({
                   const isLinked = Boolean(param.testId);
 
                   return (
-                    <tr key={paramId || pIdx}>
+                    <tr key={paramId || pIdx} {...parameterDropHandlers(pIdx, moveParameter, savingOrder)}>
                       <td>
-                        <b>#{param.order || pIdx + 1}</b>
+                        <div className="reorder-mini-group">
+                          <span {...parameterDragHandle(pIdx, savingOrder)}><LuGripVertical /></span>
+                          <b>#{pIdx + 1}</b>
+                        </div>
                       </td>
                       <td>
                         <b className="param-name">{param.name}</b>

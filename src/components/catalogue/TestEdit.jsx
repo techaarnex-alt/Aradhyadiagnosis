@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../api';
 import { REQUIRED_CATEGORIES } from './CategoryNav';
+import { parameterDragHandle, parameterDropHandlers, reorderParameters } from './parameterOrder';
 import {
   LuArrowLeft,
   LuSave,
   LuPlus,
   LuTrash2,
-  LuArrowUp,
-  LuArrowDown,
   LuLayers,
   LuCheck,
   LuX,
@@ -43,8 +42,15 @@ export default function TestEdit({
 
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
+  const [savedParameterIds, setSavedParameterIds] = useState([]);
+  const [orderMessage, setOrderMessage] = useState('');
   const [error, setError] = useState('');
   const [availableTests, setAvailableTests] = useState([]);
+  const [testListStatus, setTestListStatus] = useState('loading');
+  const [linkedTestCategory, setLinkedTestCategory] = useState('');
+  const [linkedTestSearch, setLinkedTestSearch] = useState('');
+  const [showLinkedMatches, setShowLinkedMatches] = useState(false);
+  const [selectedCatalogueTestId, setSelectedCatalogueTestId] = useState('');
   const [showAddParamModal, setShowAddParamModal] = useState(false);
   const [newParamForm, setNewParamForm] = useState({
     name: '',
@@ -64,6 +70,7 @@ export default function TestEdit({
       setError('');
       api.getCatalogueTest(testId)
         .then((data) => {
+          setSavedParameterIds((data.parameters || []).map((param) => param.id || param._id));
           setFormData({
             ...data,
             name: data.name || '',
@@ -93,39 +100,65 @@ export default function TestEdit({
     }
   }, [testId, isNew, category]);
 
-  // Load individual tests from `tests` collection for linking
   useEffect(() => {
-    api.getTests({ limit: 500 })
-      .then((res) => {
-        if (Array.isArray(res?.tests)) {
-          setAvailableTests(res.tests);
-        } else if (Array.isArray(res)) {
-          setAvailableTests(res);
+    let cancelled = false;
+    const loadTests = async () => {
+      try {
+        const response = await api.getCatalogueTests('All', { limit: 0 });
+        if (!cancelled) {
+          setAvailableTests(Array.isArray(response) ? response : response.tests);
+          setTestListStatus('ready');
         }
-      })
-      .catch(() => {});
+      } catch {
+        if (!cancelled) setTestListStatus('error');
+      }
+    };
+    loadTests();
+    return () => { cancelled = true; };
   }, []);
+
+  const linkedCategories = [...new Set(availableTests.map((test) => test.category || 'General'))];
+  const linkedTestQuery = linkedTestSearch.trim().toLowerCase();
+  const visibleLinkedTests = availableTests.filter((test) =>
+    (!linkedTestCategory || (test.category || 'General') === linkedTestCategory) &&
+    [test.name, test.investigation, test.shortName, test.code, test.testCode]
+      .some((value) => String(value ?? '').toLowerCase().includes(linkedTestQuery))
+  );
+  const currentLinkedTest = availableTests.find(
+    (test) => String(test._id || test.id) === selectedCatalogueTestId
+  );
+  const hiddenLinkedTest = currentLinkedTest && !visibleLinkedTests.includes(currentLinkedTest);
 
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
   // Reorder parameter in list
-  const moveParam = (index, direction) => {
-    const nextParams = [...formData.parameters];
-    const targetIndex = index + direction;
-    if (targetIndex < 0 || targetIndex >= nextParams.length) return;
+  const moveParam = (from, to) => {
+    setOrderMessage('');
+    setFormData((prev) => ({
+      ...prev,
+      parameters: reorderParameters(prev.parameters, from, to),
+    }));
+  };
 
-    const temp = nextParams[index];
-    nextParams[index] = nextParams[targetIndex];
-    nextParams[targetIndex] = temp;
+  const orderedParamIds = formData.parameters.map((param) => param.id || param._id);
+  const canSaveOrder = !isNew && orderedParamIds.length === savedParameterIds.length &&
+    orderedParamIds.every((id) => id && savedParameterIds.includes(id)) &&
+    orderedParamIds.some((id, index) => id !== savedParameterIds[index]);
 
-    // Re-assign order numbers
-    nextParams.forEach((p, idx) => {
-      p.order = idx + 1;
-    });
-
-    setFormData((prev) => ({ ...prev, parameters: nextParams }));
+  const saveParameterOrder = async () => {
+    setSaving(true);
+    setOrderMessage('');
+    try {
+      await api.reorderTestParameters(testId, orderedParamIds);
+      setSavedParameterIds(orderedParamIds);
+      setOrderMessage('Parameter order saved.');
+    } catch (err) {
+      setOrderMessage(err.message || 'Could not save parameter order.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Remove parameter
@@ -142,18 +175,19 @@ export default function TestEdit({
   };
 
   // Handle selecting an existing test to auto-populate new parameter
-  const handleSelectLinkedTest = (e) => {
-    const selectedId = e.target.value;
+  const selectLinkedTest = (selectedId) => {
     const linked = availableTests.find((t) => String(t._id || t.id) === String(selectedId));
+    setSelectedCatalogueTestId(selectedId);
 
     if (linked) {
+      const parameter = linked.parameters?.length === 1 ? linked.parameters[0] : null;
       setNewParamForm((prev) => ({
         ...prev,
-        testId: selectedId,
-        name: prev.name || linked.name || linked.investigation || '',
-        unit: linked.unit || prev.unit,
-        referenceRange: linked.referenceRange || prev.referenceRange,
-        rate: linked.rate !== undefined ? linked.rate : prev.rate,
+        testId: String(parameter?.testId || ''),
+        name: linked.name || linked.investigation || '',
+        unit: linked.unit || parameter?.unit || '',
+        referenceRange: linked.referenceRange || parameter?.referenceRange || '',
+        rate: linked.rate ?? parameter?.rate ?? 0,
       }));
     } else {
       setNewParamForm((prev) => ({ ...prev, testId: '' }));
@@ -190,6 +224,7 @@ export default function TestEdit({
       defaultResult: '',
       optional: false,
     });
+    setSelectedCatalogueTestId('');
     setShowAddParamModal(false);
   };
 
@@ -478,12 +513,23 @@ export default function TestEdit({
             <button
               type="button"
               className="cat-btn-secondary"
-              onClick={() => setShowAddParamModal(true)}
+              onClick={() => {
+                setLinkedTestCategory('');
+                setLinkedTestSearch('');
+                setShowLinkedMatches(false);
+                setShowAddParamModal(true);
+              }}
             >
               <LuPlus /> Add Parameter
             </button>
           </div>
 
+          {canSaveOrder && (
+            <button type="button" className="cat-btn-secondary" onClick={saveParameterOrder} disabled={saving}>
+              Save parameter order
+            </button>
+          )}
+          {orderMessage && <p role="status">{orderMessage}</p>}
           {formData.parameters.length > 0 ? (
             <div className="table-scroll mt-3">
               <table className="app-table catalogue-parameters-edit-table">
@@ -501,28 +547,14 @@ export default function TestEdit({
                 </thead>
                 <tbody>
                   {formData.parameters.map((param, pIdx) => (
-                    <tr key={param.id || param._id || pIdx}>
+                    <tr
+                      key={param.id || param._id || pIdx}
+                      {...parameterDropHandlers(pIdx, moveParam, saving)}
+                    >
                       <td>
                         <div className="reorder-mini-group">
+                          <span {...parameterDragHandle(pIdx, saving)}><LuGripVertical /></span>
                           <span className="order-number">#{pIdx + 1}</span>
-                          <button
-                            type="button"
-                            className="order-arrow-btn"
-                            disabled={pIdx === 0}
-                            onClick={() => moveParam(pIdx, -1)}
-                            title="Move up"
-                          >
-                            <LuArrowUp />
-                          </button>
-                          <button
-                            type="button"
-                            className="order-arrow-btn"
-                            disabled={pIdx === formData.parameters.length - 1}
-                            onClick={() => moveParam(pIdx, 1)}
-                            title="Move down"
-                          >
-                            <LuArrowDown />
-                          </button>
                         </div>
                       </td>
                       <td>
@@ -655,19 +687,86 @@ export default function TestEdit({
 
             <form onSubmit={handleAddParameter} className="cat-modal-form">
               <label className="form-field">
-                <span className="field-label">Link from Existing Tests Collection (Optional)</span>
+                <span className="field-label">Test category</span>
+                <select value={linkedTestCategory} onChange={(event) => setLinkedTestCategory(event.target.value)}>
+                  <option value="">All tests ({availableTests.length})</option>
+                  {linkedCategories.map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </select>
+              </label>
+              <div
+                className="cat-test-search"
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setShowLinkedMatches(false);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setShowLinkedMatches(false);
+                }}
+              >
+              <label className="form-field">
+                <span className="field-label">Search catalogue tests</span>
+                <input
+                  type="search"
+                  value={linkedTestSearch}
+                  onFocus={() => setShowLinkedMatches(true)}
+                  onChange={(event) => {
+                    setLinkedTestSearch(event.target.value);
+                    setShowLinkedMatches(true);
+                  }}
+                  placeholder="Search by test name or code"
+                />
+              </label>
+              {showLinkedMatches && linkedTestQuery && visibleLinkedTests.length > 0 && (
+                <ul
+                  aria-label="Matching catalogue tests"
+                  className="cat-test-search-dropdown"
+                >
+                  {visibleLinkedTests.map((test) => {
+                    const id = String(test._id || test.id);
+                    return (
+                      <li key={id}>
+                        <button
+                          type="button"
+                          className="cat-test-search-option"
+                          onClick={() => {
+                            selectLinkedTest(id);
+                            setLinkedTestSearch('');
+                            setShowLinkedMatches(false);
+                          }}
+                        >
+                          {test.name || test.investigation} ({test.category || 'General'})
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              </div>
+              <label className="form-field">
+                <span className="field-label">Copy from catalogue test (optional)</span>
                 <select
-                  value={newParamForm.testId}
-                  onChange={handleSelectLinkedTest}
+                  value={selectedCatalogueTestId}
+                  onChange={(event) => selectLinkedTest(event.target.value)}
                 >
                   <option value="">-- Choose existing test to copy --</option>
-                  {availableTests.map((t) => (
+                  {hiddenLinkedTest && (
+                    <option value={selectedCatalogueTestId}>
+                      {currentLinkedTest.name || currentLinkedTest.investigation}
+                    </option>
+                  )}
+                  {visibleLinkedTests.map((t) => (
                     <option key={t._id || t.id} value={t._id || t.id}>
                       {t.name || t.investigation} ({t.category || 'General'})
                     </option>
                   ))}
                 </select>
               </label>
+              {testListStatus === 'ready' && linkedTestQuery && visibleLinkedTests.length === 0 && (
+                <p role="status">No catalogue tests match your search.</p>
+              )}
+              {testListStatus === 'loading' && <p role="status">Loading existing tests…</p>}
+              {testListStatus === 'error' && <p role="alert">Could not load existing tests. You can still add a parameter manually.</p>}
 
               <label className="form-field">
                 <span className="field-label">
