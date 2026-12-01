@@ -7,7 +7,7 @@
 
 .test-booking-container .panel {
   background: #ffffff;
-  border: 1px solid #dcf0ed;
+  border: 1px solid #dcf0e2;
   border-radius: 12px;
   box-shadow: 0 4px 18px rgba(9, 105, 91, 0.05);
   padding: 22px 26px;
@@ -15,8 +15,8 @@
 }
 
 .test-booking-selected-patient-box {
-  background: #f8fcfb;
-  border: 1px solid #cbe1dd;
+  background: #f8fcf9;
+  border: 1px solid #cbe1d2;
   border-radius: 8px;
   padding: 12px 16px;
   margin-top: 4px;
@@ -33,5 +33,5 @@
 .test-booking-patient-name {
   font-size: 15px;
   font-weight: 750;
-  color: #09302a;
+  color: #0a2f15;
 }

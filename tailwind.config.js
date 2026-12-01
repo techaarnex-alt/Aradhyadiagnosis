@@ -11,20 +11,20 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Aradhya Diagnostic logo palette: teal (primary) + orange (accent)
+        // Green primary palette used throughout the signed-in workspace.
         blue: {
-          50: '#e9f8f4',
-          100: '#cdf0e8',
-          200: '#9fe0d0',
-          300: '#5fcdb5',
-          400: '#1fb598',
-          500: '#08a07f',
-          600: '#03937a',
-          700: '#06775f',
-          800: '#055f4e',
-          900: '#064a3e',
+          50: '#eff8f0',
+          100: '#dbefdf',
+          200: '#b9dfc1',
+          300: '#86c795',
+          400: '#4ea765',
+          500: '#267c40',
+          600: '#196936',
+          700: '#155a2e',
+          800: '#124a27',
+          900: '#103c21',
         },
-        brand: { orange: '#f68a0a', teal: '#03937a', deep: '#064a3e' },
+        brand: { orange: '#f68a0a', teal: '#196936', deep: '#103c21' },
       },
     },
   },

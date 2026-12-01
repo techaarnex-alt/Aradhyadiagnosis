@@ -69,14 +69,14 @@
   justify-content: space-between;
   align-items: flex-start;
   padding: 24px 28px 18px;
-  border-bottom: 1px solid #e2f0ee;
+  border-bottom: 1px solid #e2f0e6;
 }
 
 .modal-header-icon {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: #0abc98;
+  background: #1c823a;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -88,14 +88,14 @@
   display: block;
   font-size: 11px;
   font-weight: 800;
-  color: #08ba9f;
+  color: #1c823a;
   letter-spacing: 0.1em;
   margin-bottom: 4px;
 }
 
 .modal-header h2 {
   margin: 0 0 4px;
-  color: #0d4c42;
+  color: #104921;
   font-size: 22px;
   font-weight: 750;
   letter-spacing: -0.02em;
@@ -104,17 +104,17 @@
 .modal-subtext {
   margin: 0;
   font-size: 13.5px;
-  color: #648b84;
+  color: #648b70;
 }
 
 .modal-subtext b {
-  color: #09302a;
+  color: #0a2f15;
 }
 
 .modal-close-btn {
-  background: #f1f9f8;
+  background: #f1f9f3;
   border: none;
-  color: #476963;
+  color: #476951;
   font-size: 14px;
   font-weight: 700;
   width: 32px;
@@ -130,8 +130,8 @@
 }
 
 .modal-close-btn:hover {
-  background: #e2f0ee;
-  color: #09302a;
+  background: #e2f0e6;
+  color: #0a2f15;
   transform: none;
 }
 
@@ -170,7 +170,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  color: #33554f;
+  color: #33553d;
   font-size: 12.5px;
   font-weight: 700;
 }
@@ -179,10 +179,10 @@
 .edit-patient-grid select {
   width: 100%;
   height: 42px;
-  border: 1px solid #cbe1dd;
+  border: 1px solid #cbe1d2;
   border-radius: 8px;
   padding: 8px 12px;
-  color: #09302a;
+  color: #0a2f15;
   background: #ffffff;
   font-size: 13.5px;
   box-sizing: border-box;
@@ -191,16 +191,16 @@
 
 .edit-patient-grid input:focus,
 .edit-patient-grid select:focus {
-  border-color: #08ba9f;
+  border-color: #1c823a;
   outline: none;
   box-shadow: 0 0 0 3px rgba(8, 186, 159, 0.12);
 }
 
 .edit-patient-grid .input-disabled {
-  background-color: #f1f9f8;
-  color: #648b84;
+  background-color: #f1f9f3;
+  color: #648b70;
   cursor: not-allowed;
-  border-color: #e2f0ee;
+  border-color: #e2f0e6;
   font-weight: 600;
 }
 
@@ -214,7 +214,7 @@
   align-items: center;
   gap: 12px;
   padding-top: 18px;
-  border-top: 1px solid #e2f0ee;
+  border-top: 1px solid #e2f0e6;
 }
 
 .modal-actions button {

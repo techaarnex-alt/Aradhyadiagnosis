@@ -10,7 +10,7 @@ header.app-topbar {
   margin: 0 !important;
   padding: 0 24px !important;
   background: #ffffff !important;
-  border-bottom: 1px solid #e2f0ee !important;
+  border-bottom: 1px solid #e2f0e6 !important;
   box-shadow: 0 1px 3px rgba(9, 48, 42, 0.04) !important;
   display: flex !important;
   justify-content: space-between !important;
@@ -35,9 +35,9 @@ header.app-topbar {
   height: 34px !important;
   padding: 0 !important;
   border-radius: 8px !important;
-  background: #f8fcfb !important;
-  border: 1px solid #e2f0ee !important;
-  color: #33554f !important;
+  background: #f8fcf9 !important;
+  border: 1px solid #e2f0e6 !important;
+  color: #33553d !important;
   cursor: pointer !important;
   transition: all 0.15s ease !important;
   flex-shrink: 0;
@@ -46,9 +46,9 @@ header.app-topbar {
 }
 
 .topbar-toggle-btn:hover {
-  background: #f2fcfa !important;
-  color: #0bd1a9 !important;
-  border-color: #caf3ec !important;
+  background: #f2fcf5 !important;
+  color: #1c823a !important;
+  border-color: #caf3d6 !important;
   transform: none !important;
 }
 
@@ -62,10 +62,10 @@ header.app-topbar {
   display: inline-flex;
   align-items: center;
   padding: 3px 8px;
-  background: #f2fcfa;
-  border: 1px solid #e1f8f4;
+  background: #f2fcf5;
+  border: 1px solid #e1f8e8;
   border-radius: 6px;
-  color: #0bd1a9;
+  color: #1c823a;
   font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.05em;
@@ -75,17 +75,17 @@ header.app-topbar {
 }
 
 .breadcrumb-kicker:hover {
-  background: #e1f8f4;
+  background: #e1f8e8;
 }
 
 .breadcrumb-separator {
-  color: #cbe1dd;
+  color: #cbe1d2;
   font-size: 13px;
   font-weight: 400;
 }
 
 .breadcrumb-current {
-  color: #09302a;
+  color: #0a2f15;
   font-size: 14.5px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -136,10 +136,10 @@ header.app-topbar {
   align-items: center;
   gap: 6px;
   padding: 5px 11px;
-  background: #f8fcfb;
-  border: 1px solid #e2f0ee;
+  background: #f8fcf9;
+  border: 1px solid #e2f0e6;
   border-radius: 8px;
-  color: #476963;
+  color: #476951;
   font-size: 12px;
   font-weight: 600;
 }
@@ -147,7 +147,7 @@ header.app-topbar {
 .topbar-date .calendar-icon {
   width: 14px;
   height: 14px;
-  color: #648b84;
+  color: #648b70;
   flex-shrink: 0;
 }
 
@@ -156,10 +156,10 @@ header.app-topbar {
   align-items: center;
   gap: 8px;
   padding: 4px 10px 4px 5px;
-  background: #f8fcfb;
-  border: 1px solid #e2f0ee;
+  background: #f8fcf9;
+  border: 1px solid #e2f0e6;
   border-radius: 20px;
-  color: #33554f;
+  color: #33553d;
 }
 
 .topbar-lab-badge .lab-avatar {
@@ -169,7 +169,7 @@ header.app-topbar {
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: #0bd1a9;
+  background: #1c823a;
   color: #ffffff;
   font-size: 10px;
   font-weight: 800;
@@ -185,13 +185,13 @@ header.app-topbar {
 .topbar-lab-badge .lab-name {
   font-size: 11.5px;
   font-weight: 700;
-  color: #0d4c42;
+  color: #104921;
 }
 
 .topbar-lab-badge .lab-role {
   font-size: 9.5px;
   font-weight: 500;
-  color: #648b84;
+  color: #648b70;
 }
 
 /* User Profile Icon Button & Dropdown Styles (Pure White & Black) */
@@ -204,7 +204,7 @@ header.app-topbar {
   border-radius: 50% !important;
   background: #ffffff !important;
   color: #000000 !important;
-  border: 1px solid #d1dbd9 !important;
+  border: 1px solid #d1dbd4 !important;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
   cursor: pointer !important;
   padding: 0 !important;
@@ -214,17 +214,17 @@ header.app-topbar {
 }
 
 .topbar-user-avatar-btn:hover {
-  background: #f8fcfb !important;
+  background: #f8fcf9 !important;
   color: #000000 !important;
-  border-color: #94b8b2 !important;
+  border-color: #94b89f !important;
   transform: none !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
 }
 
 .topbar-user-avatar-btn.is-open {
-  background: #f1f9f8 !important;
+  background: #f1f9f3 !important;
   color: #000000 !important;
-  border-color: #09302a !important;
+  border-color: #0a2f15 !important;
   box-shadow: 0 0 0 2px rgba(9, 48, 42, 0.08) !important;
   transform: none !important;
 }

@@ -8,7 +8,7 @@
 .doctor-form.panel,
 .doctors-container .panel {
   background: #ffffff !important;
-  border: 1px solid #dcf0ed !important;
+  border: 1px solid #dcf0e2 !important;
   border-radius: 12px !important;
   box-shadow: 0 4px 18px rgba(9, 105, 91, 0.05) !important;
   padding: 22px 26px !important;
@@ -32,7 +32,7 @@
 .doctor-form > header p,
 .doctor-directory-head p {
   margin: 0;
-  color: #6b9b93;
+  color: #6b9b79;
   font-size: 12px;
   line-height: 1.45;
 }
@@ -46,7 +46,7 @@
 }
 
 .doctor-add-grid label small {
-  color: #719b94;
+  color: #719b7e;
   font-size: 10px;
   font-weight: 600;
   line-height: 1.35;
@@ -55,10 +55,10 @@
 .directory-count {
   flex: 0 0 auto;
   padding: 7px 10px;
-  border: 1px solid #d7f2ed;
+  border: 1px solid #d7f2df;
   border-radius: 999px;
-  background: #f6fdfc;
-  color: #08ccae;
+  background: #f6fdf8;
+  color: #1c823a;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.03em;
@@ -96,27 +96,27 @@
   width: 100%;
   min-width: 110px;
   padding: 8px 9px;
-  border: 1px solid #c7e8e2;
+  border: 1px solid #c7e8d1;
   border-radius: 7px;
-  color: #096f60;
+  color: #15632c;
   font: inherit;
   background: #fff;
 }
 
 .doctors-table td > input:focus {
-  border-color: #0bc9a3;
-  outline: 3px solid #eafaf7;
+  border-color: #1c823a;
+  outline: 3px solid #eafaef;
 }
 
 .doctors-table td:first-child b {
   display: block;
-  color: #07a48d;
+  color: #1c823a;
 }
 
 .doctors-table td:first-child small {
   display: block;
   margin-top: 3px;
-  color: #7ba9a1;
+  color: #7ba989;
   font-size: 10px;
   font-weight: 700;
 }
@@ -130,7 +130,7 @@
 .percentage-field input {
   width: 70px;
   padding: 6px 8px;
-  border: 1px solid #cbe1dd;
+  border: 1px solid #cbe1d2;
   border-radius: 6px;
   font-size: 13px;
 }
@@ -141,11 +141,11 @@
 
 .earnings-cell b {
   display: block;
-  color: #07a18a;
+  color: #1c823a;
   font-size: 13px;
 }
 
 .earnings-cell small {
-  color: #648b84;
+  color: #648b70;
   font-size: 10px;
 }

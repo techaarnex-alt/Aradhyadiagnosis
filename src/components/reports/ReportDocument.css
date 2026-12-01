@@ -15,7 +15,7 @@
   overflow: hidden;
   box-sizing: border-box;
   background: linear-gradient(180deg, #fff 0%, #fdfefd 100%);
-  border: 1px solid #cbd9d5;
+  border: 1px solid #cbd9cf;
   border-radius: 3px;
   box-shadow: 0 22px 48px rgba(20, 48, 45, 0.16);
   font-family: Arial, Helvetica, sans-serif;
@@ -45,7 +45,7 @@
   align-items: center;
   min-height: 30mm;
   padding: 0 0 8px;
-  border-bottom: 3px solid #397a6e;
+  border-bottom: 3px solid #326c44;
 }
 
 .ar-reg {
@@ -54,7 +54,7 @@
   font: 700 8.5px Arial, sans-serif;
   letter-spacing: 0.02em;
   white-space: nowrap;
-  color: #405a56;
+  color: #405a48;
 }
 
 .ar-logo-box {
@@ -80,7 +80,7 @@
   line-height: 1.05;
   letter-spacing: 1px;
   white-space: nowrap;
-  color: #347461;
+  color: #316d43;
 }
 
 .ar-logo-box h1 span {
@@ -93,12 +93,12 @@
   font-family: Arial, sans-serif;
   font-size: 8.5px;
   line-height: 1.52;
-  color: #3a4b49;
+  color: #3a4b3f;
 }
 
 .ar-address b {
   font-size: 9px;
-  color: #173d38;
+  color: #173d22;
 }
 
 /* ---------- Report banner ---------- */
@@ -108,13 +108,13 @@
   justify-content: space-between;
   margin: 8px 0 0;
   padding: 6px 9px;
-  border: 1px solid #a9c4bd;
+  border: 1px solid #a9c4b1;
   border-radius: 4px;
-  background: linear-gradient(90deg, #eef7f4, #fbfdfc);
+  background: linear-gradient(90deg, #eef7f1, #fbfdfc);
   font: 700 14px Arial, sans-serif; /* report heading */
   letter-spacing: 0.13em;
   text-transform: uppercase;
-  color: #27675d;
+  color: #27673a;
 }
 
 .ar-report-banner b {
@@ -146,7 +146,7 @@
 .ar-patient-box strong {
   display: inline-block;
   min-width: 34mm;
-  color: #274a45;
+  color: #274a31;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.045em;
@@ -158,9 +158,9 @@
   justify-content: space-between;
   align-items: center;
   padding: 6px 4px 8px;
-  border-bottom: 2px solid #397a6e;
+  border-bottom: 2px solid #326c44;
   font: 700 14px Arial, sans-serif; /* report heading */
-  color: #245d53;
+  color: #245d35;
 }
 
 /* ---------- Results table ---------- */
@@ -176,10 +176,10 @@
 
 .ar-report-table th {
   padding: 7px 8px;
-  border-top: 1.5px solid #476f67;
-  border-bottom: 1.5px solid #476f67;
-  background: #e9f4f1;
-  color: #234f48;
+  border-top: 1.5px solid #476f53;
+  border-bottom: 1.5px solid #476f53;
+  background: #e9f4ec;
+  color: #234f30;
   font: 700 8.5px Arial, sans-serif;
   letter-spacing: 0.055em;
   text-align: left;
@@ -213,7 +213,7 @@
 
 .ar-report-table td {
   padding: 11px 8px;
-  border-bottom: 1px solid #ccdcd7;
+  border-bottom: 1px solid #ccdcd1;
   vertical-align: top;
 }
 
@@ -225,7 +225,7 @@
   font-size: 10px;
   font-weight: 400;
   letter-spacing: 0.02em;
-  color: #233f3b;
+  color: #233f2b;
 }
 
 .ar-method {
@@ -293,10 +293,10 @@
 .ar-department {
   margin: 8px 18%;
   padding: 4px;
-  border: 1px solid #578278;
+  border: 1px solid #578264;
   border-radius: 3px;
-  background: #edf7f4;
-  color: #245d53;
+  background: #edf7f0;
+  color: #245d35;
   font: 700 10.5px Arial, sans-serif; /* test category */
   letter-spacing: 0.12em;
   text-align: center;
@@ -317,7 +317,7 @@
   display: inline-block;
   width: 25%;
   margin: 0 8px;
-  border-top: 1px dotted #a1b9b2;
+  border-top: 1px dotted #a1b9a8;
   vertical-align: middle;
 }
 
@@ -331,7 +331,7 @@
   gap: 30px;
   align-items: end;
   padding-top: 10px;
-  border-top: 1px solid #b9ccc7;
+  border-top: 1px solid #b9ccbf;
   font-family: Arial, sans-serif;
   font-size: 8px; /* footer: Arial 8px */
   line-height: 1.48;
@@ -342,7 +342,7 @@
   font-size: 8px;
   letter-spacing: 0.035em;
   text-transform: uppercase;
-  color: #244c46;
+  color: #244c30;
 }
 
 .ar-tech .sub {
@@ -420,7 +420,7 @@
   height: 38px;
   padding: 4px 8px;
   border-radius: 6px;
-  border: 1px solid #bfdcd4;
+  border: 1px solid #bfdcc8;
   font-size: 13px;
 }
 

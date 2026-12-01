@@ -20,16 +20,16 @@
 }
 
 .edit-report-items-section {
-  border: 1px solid #dcf3ef;
+  border: 1px solid #dcf3e3;
   border-radius: 12px;
   padding: 18px;
   margin-bottom: 22px;
-  background: #fbfefe;
+  background: #fbfefc;
 }
 
 .edit-report-items-section legend {
   font-weight: 750;
-  color: #07a18a;
+  color: #1c823a;
   padding: 0 8px;
   font-size: 13.5px;
 }
@@ -58,5 +58,5 @@
 
 .edit-report-table .report-val-input {
   font-weight: 700;
-  border-color: #0abc98;
+  border-color: #1c823a;
 }

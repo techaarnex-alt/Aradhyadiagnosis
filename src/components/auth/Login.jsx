@@ -56,7 +56,7 @@ export default function Login() {
           </div>
         </div>
 
-        <span className="login-eyebrow">ARADHYA · DIAGNOSTIC SUITE</span>
+        <span className="login-eyebrow">ARADHYA DIAGNOSIS CENTRE</span>
         <h1 className="login-title">Precision begins with protected access.</h1>
         <p className="login-intro">
           Sign in to securely manage registrations, test workflow and clinical

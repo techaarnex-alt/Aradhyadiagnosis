@@ -29,14 +29,14 @@
   justify-content: space-between;
   border-radius: 12px;
   background: #ffffff;
-  border: 1px solid #dcf0ed;
+  border: 1px solid #dcf0e2;
   box-shadow: 0 4px 18px rgba(9, 105, 91, 0.05);
   transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .business-metric-card:hover {
   transform: translateY(-2px);
-  border-color: #cbefe9;
+  border-color: #cbefd6;
   box-shadow: 0 12px 28px rgba(6, 135, 116, 0.12);
 }
 
@@ -51,7 +51,7 @@
 }
 
 .business-metric-card.billed::after {
-  background: #0bd1a9;
+  background: #1c823a;
 }
 
 .business-metric-card.collected::after {
@@ -65,14 +65,14 @@
 .business-metric-label {
   font-size: 13.5px;
   font-weight: 700;
-  color: #33554f;
+  color: #33553d;
   margin: 0;
 }
 
 .business-metric-value {
   font-size: 32px;
   font-weight: 800;
-  color: #07a18a;
+  color: #1c823a;
   line-height: 1.1;
   margin: 6px 0 2px;
   word-break: break-word;
@@ -81,13 +81,13 @@
 .business-metric-sub {
   font-size: 11px;
   font-weight: 500;
-  color: #648b84;
+  color: #648b70;
   margin: 0;
 }
 
 .business-summary-card {
   background: #ffffff !important;
-  border: 1px solid #dcf0ed !important;
+  border: 1px solid #dcf0e2 !important;
   border-radius: 12px !important;
   box-shadow: 0 4px 18px rgba(9, 105, 91, 0.05) !important;
   padding: 22px 26px !important;
@@ -101,14 +101,14 @@
   gap: 16px;
   margin-bottom: 18px;
   padding-bottom: 14px;
-  border-bottom: 1px solid #edf7f5;
+  border-bottom: 1px solid #edf7f0;
 }
 
 .business-card-header h2 {
   margin: 0 0 4px;
   font-size: 18px;
   font-weight: 750;
-  color: #09302a;
+  color: #0a2f15;
 }
 
 .business-count-pill {
@@ -116,15 +116,15 @@
   align-items: center;
   padding: 4px 12px;
   border-radius: 99px;
-  background: #f2fcfa;
-  border: 1px solid #caf3ec;
-  color: #08c5a9;
+  background: #f2fcf5;
+  border: 1px solid #caf3d6;
+  color: #1c823a;
   font-size: 12px;
   font-weight: 700;
 }
 
 .summary-copy {
-  color: #476963;
+  color: #476951;
   font-size: 13px;
   margin: 0;
 }
@@ -146,19 +146,19 @@
   flex-direction: column;
   gap: 4px;
   padding: 14px 16px;
-  background: #f8fcfb;
-  border: 1px solid #e2f0ee;
+  background: #f8fcf9;
+  border: 1px solid #e2f0e6;
   border-radius: 8px;
 }
 
 .business-stat-row span {
   font-size: 12px;
   font-weight: 600;
-  color: #648b84;
+  color: #648b70;
 }
 
 .business-stat-row b {
   font-size: 18px;
   font-weight: 800;
-  color: #0d4c42;
+  color: #104921;
 }

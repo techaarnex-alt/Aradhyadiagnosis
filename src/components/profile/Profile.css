@@ -15,7 +15,7 @@
   height: 84px;
   border-radius: 50%;
   overflow: hidden;
-  background: #f1f9f8;
+  background: #f1f9f3;
   border: 2px solid #ffffff;
   box-shadow: 0 4px 14px rgba(9, 48, 42, 0.08);
   margin-bottom: 14px;
@@ -41,7 +41,7 @@
 .profile-hero-name {
   font-size: 24px;
   font-weight: 700;
-  color: #08302a;
+  color: #0a2e15;
   margin: 0;
   line-height: 1.25;
 }
@@ -62,7 +62,7 @@
 
 .profile-details-card {
   background: #ffffff;
-  border: 1px solid #e5ebea;
+  border: 1px solid #e5ebe7;
   border-radius: 16px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 6px 18px rgba(0, 0, 0, 0.02);
   padding: 24px 28px;
@@ -79,7 +79,7 @@
 .profile-card-title {
   font-size: 16px;
   font-weight: 700;
-  color: #08302a;
+  color: #0a2e15;
   margin: 0;
   letter-spacing: -0.01em;
 }
@@ -145,7 +145,7 @@
 .profile-edit-field label {
   font-size: 13px;
   font-weight: 600;
-  color: #37514d;
+  color: #37513f;
 }
 
 .profile-required {
@@ -156,10 +156,10 @@
 .profile-edit-field input,
 .profile-edit-field textarea {
   padding: 9px 12px;
-  border: 1px solid #d1dbd9;
+  border: 1px solid #d1dbd4;
   border-radius: 8px;
   font-size: 14px;
-  color: #08302a;
+  color: #0a2e15;
   background: #ffffff;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
   font-family: inherit;
@@ -168,7 +168,7 @@
 .profile-edit-field input:focus,
 .profile-edit-field textarea:focus {
   outline: none;
-  border-color: #0bd1a9;
+  border-color: #1c823a;
   box-shadow: 0 0 0 3px rgba(11, 209, 169, 0.12);
 }
 
@@ -185,7 +185,7 @@
   gap: 10px;
   margin-top: 6px;
   padding-top: 16px;
-  border-top: 1px solid #f3f6f6;
+  border-top: 1px solid #f3f6f4;
 }
 
 .profile-btn-cancel {
@@ -193,16 +193,16 @@
   border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
-  color: #4b635f;
-  background: #f3f6f6;
-  border: 1px solid #e5ebea;
+  color: #4b6352;
+  background: #f3f6f4;
+  border: 1px solid #e5ebe7;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .profile-btn-cancel:hover:not(:disabled) {
-  background: #e5ebea;
-  color: #0d4940;
+  background: #e5ebe7;
+  color: #0f4720;
 }
 
 .profile-btn-save {
@@ -211,15 +211,15 @@
   font-size: 13px;
   font-weight: 600;
   color: #ffffff;
-  background: #07a18a;
-  border: 1px solid #07a18a;
+  background: #1c823a;
+  border: 1px solid #1c823a;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .profile-btn-save:hover:not(:disabled) {
-  background: #08c5a9;
-  border-color: #08c5a9;
+  background: #1c823a;
+  border-color: #1c823a;
 }
 
 .profile-btn-save:disabled,
@@ -238,7 +238,7 @@
   align-items: baseline;
   justify-content: flex-start;
   padding: 13px 0;
-  border-bottom: 1px dotted #d1dbd9;
+  border-bottom: 1px dotted #d1dbd4;
   font-size: 14px;
   line-height: 1.5;
   gap: 20px;
@@ -258,7 +258,7 @@
 
 .profile-detail-value {
   flex: 1;
-  color: #08302a;
+  color: #0a2e15;
   font-weight: 500;
   word-break: break-word;
 }
@@ -281,20 +281,20 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #06957f;
+  color: #1b8039;
   font-weight: 600;
   font-size: 13px;
-  background: #ecfdf5;
+  background: #eefbf2;
   padding: 2px 10px;
   border-radius: 9999px;
-  border: 1px solid #a7f3d0;
+  border: 1px solid #adeec0;
 }
 
 .profile-status-indicator {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background-color: #08c1a5;
+  background-color: #1c823a;
 }
 
 @media (max-width: 640px) {

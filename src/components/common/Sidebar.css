@@ -3,11 +3,12 @@
    Flexbox Architecture - Guaranteed Zero Content Disappearance
    ========================================================= */
 
+
 .app-shell {
   display: flex !important;
   width: 100vw !important;
   min-height: 100vh !important;
-  background: #f8fcfb !important;
+  background: #f8fcf9 !important;
   overflow-x: hidden !important;
   position: relative !important;
   box-sizing: border-box !important;
@@ -35,7 +36,7 @@ aside.sidebar-aside {
   height: 100vh !important;
   width: 250px !important;
   background: #ffffff !important;
-  border-right: 1px solid #e2f0ee !important;
+  border-right: 1px solid #e2f0e6 !important;
   box-shadow: 1px 0 3px rgba(9, 48, 42, 0.04) !important;
   display: flex !important;
   flex-direction: column !important;
@@ -57,7 +58,7 @@ aside.sidebar-aside.is-collapsed {
 /* Header & Brand Area */
 .sidebar-header {
   padding-bottom: 8px;
-  border-bottom: 1px solid #f1f9f8;
+  border-bottom: 1px solid #f1f9f3;
   margin-bottom: 6px;
 }
 
@@ -85,13 +86,13 @@ aside.sidebar-aside.is-collapsed {
 
 .aradhya-mark.compact b {
   font-size: 15px;
-  color: #09302a;
+  color: #0a2f15;
 }
 
 .aradhya-mark strong {
   display: block;
   font-size: 10.5px;
-  color: #648b84;
+  color: #648b70;
   font-weight: 600;
 }
 
@@ -100,7 +101,7 @@ aside.sidebar-aside.is-collapsed {
   height: 32px;
   border-radius: 8px;
   overflow: hidden;
-  border: 1px solid #e2f0ee;
+  border: 1px solid #e2f0e6;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -123,9 +124,9 @@ aside.sidebar-aside.is-collapsed {
   height: 34px !important;
   padding: 0 !important;
   border-radius: 8px !important;
-  background: #f8fcfb !important;
-  border: 1px solid #e2f0ee !important;
-  color: #33554f !important;
+  background: #f8fcf9 !important;
+  border: 1px solid #e2f0e6 !important;
+  color: #33553d !important;
   cursor: pointer !important;
   transition: all 0.15s ease !important;
   flex-shrink: 0;
@@ -135,9 +136,9 @@ aside.sidebar-aside.is-collapsed {
 
 .sidebar-toggle-btn:hover,
 .sidebar-toggle-btn-collapsed:hover {
-  background: #f2fcfa !important;
-  color: #0bd1a9 !important;
-  border-color: #caf3ec !important;
+  background: #f2fcf5 !important;
+  color: #1c823a !important;
+  border-color: #caf3d6 !important;
   transform: none !important;
 }
 
@@ -152,7 +153,7 @@ aside.sidebar-aside.is-collapsed {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  background: #0bd1a9 !important;
+  background: #1c823a !important;
   color: #ffffff !important;
   border: none !important;
   cursor: pointer !important;
@@ -181,7 +182,7 @@ aside.sidebar-aside.is-collapsed {
 }
 
 .sidebar-action-btn:hover {
-  background: #0ac5a0 !important;
+  background: #1c823a !important;
   box-shadow: 0 6px 16px rgba(11, 209, 169, 0.45) !important;
   transform: translateY(-1px) !important;
 }
@@ -214,7 +215,7 @@ aside.sidebar-aside.is-collapsed {
   padding: 0 10px !important;
   border-radius: 8px !important;
   background: transparent !important;
-  color: #476963 !important;
+  color: #476951 !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   text-decoration: none !important;
@@ -265,20 +266,20 @@ aside.sidebar-aside.is-collapsed {
 }
 
 .sidebar-nav-item:hover {
-  background: #f1f9f8 !important;
-  color: #09302a !important;
+  background: #f1f9f3 !important;
+  color: #0a2f15 !important;
   transform: none !important;
 }
 
 /* Active Nav State */
 .sidebar-nav-item.active {
-  background: #f2fcfa !important;
-  color: #0ac5a0 !important;
+  background: #f2fcf5 !important;
+  color: #1c823a !important;
   font-weight: 700 !important;
 }
 
 .is-collapsed .sidebar-nav-item.active {
-  background: #0bd1a9 !important;
+  background: #1c823a !important;
   color: #ffffff !important;
   box-shadow: 0 2px 8px rgba(11, 209, 169, 0.3) !important;
 }
@@ -286,7 +287,7 @@ aside.sidebar-aside.is-collapsed {
 /* Footer / Logout */
 .sidebar-footer {
   /* padding-top: 8px !important; */
-  border-top: 1px solid #f1f9f8 !important;
+  border-top: 1px solid #f1f9f3 !important;
   /* margin-top: 8px !important; */
   display: flex !important;
   flex-direction: column !important;
@@ -333,13 +334,13 @@ aside.sidebar-aside.is-collapsed {
 .aarnex-credit {
   margin: 4px 0 0;
   font-size: 10px;
-  color: #94b8b2;
+  color: #94b89f;
   text-align: center;
   letter-spacing: 0.02em;
 }
 
 .aarnex-credit b {
-  color: #476963;
+  color: #476951;
 }
 
 /* =========================================================
@@ -354,7 +355,7 @@ aside.sidebar-aside.is-collapsed {
   display: flex !important;
   flex-direction: column !important;
   min-height: 100vh !important;
-  background: #f8fcfb !important;
+  background: #f8fcf9 !important;
   position: relative !important;
   box-sizing: border-box !important;
   padding: 0 !important;
@@ -427,5 +428,27 @@ aside.sidebar-aside.is-collapsed {
   }
 }
 .sidebar-aside .aradhya-mark strong {
-  color: #4e7a72 !important;
+  color: #4e7a5b !important;
 }
+
+@media screen {
+  aside.sidebar-aside {
+    background: #123d25 !important;
+    border-right-color: #245b37 !important;
+  }
+
+  .sidebar-header, .sidebar-footer { border-color: #3a6948 !important; }
+  .sidebar-aside .aradhya-mark.compact b { color: #fff; }
+  .sidebar-aside .aradhya-mark strong { color: #d2ead7 !important; }
+  .sidebar-aside .sidebar-nav-item { color: #e4f2e6 !important; }
+  .sidebar-aside .sidebar-nav-item:hover { background: #285b38 !important; color: #fff !important; }
+  .sidebar-aside .sidebar-nav-item.active { background: #d7ebda !important; color: #123d25 !important; }
+  .sidebar-aside .sidebar-action-btn { background: #d9efdc !important; color: #123d25 !important; }
+  .sidebar-aside .action-btn-text { color: #123d25; }
+  .sidebar-aside .sidebar-nav-item.logout,
+  .sidebar-aside .sidebar-nav-item.logout .sidebar-icon-wrapper,
+  .sidebar-aside .sidebar-nav-item.logout .sidebar-nav-label { color: #ffe0de !important; }
+  .sidebar-aside .sidebar-nav-item.logout:hover { background: #683f3a !important; }
+  .sidebar-aside .aarnex-credit, .sidebar-aside .aarnex-credit b { color: #d2ead7; }
+}
+

@@ -5,7 +5,7 @@
 
 .billing-receipt-subtitle {
   margin: 0 0 12px 2px;
-  color: #55877f;
+  color: #558764;
   font-size: 14px;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -13,7 +13,7 @@
 
 .billing-receipt-card {
   background: #ffffff;
-  border: 1px solid #dcf0ed;
+  border: 1px solid #dcf0e2;
   border-radius: 12px;
   box-shadow: 0 4px 18px rgba(9, 105, 91, 0.05);
   padding: 22px 26px;
@@ -26,7 +26,7 @@
   gap: 10px;
   margin-bottom: 20px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #edf7f5;
+  border-bottom: 1px solid #edf7f0;
 }
 
 .billing-receipt-patient-header {
@@ -43,18 +43,18 @@
   gap: 6px;
   flex: 1;
   min-width: 280px;
-  color: #0d4c42;
+  color: #104921;
   font-size: 13.5px;
   font-weight: 700;
 }
 
 .billing-receipt-patient-select {
   height: 42px;
-  border: 1px solid #cbe1dd;
+  border: 1px solid #cbe1d2;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 700;
-  color: #09302a;
+  color: #0a2f15;
   background: #ffffff;
   padding: 8px 12px;
 }
@@ -65,11 +65,11 @@
 
 .billing-filter-input {
   height: 42px;
-  border: 1px solid #cbe1dd;
+  border: 1px solid #cbe1d2;
   border-radius: 8px;
   font-size: 13px;
   padding: 8px 12px;
-  background: #f8fcfb;
+  background: #f8fcf9;
 }
 
 .billing-patient-meta {
@@ -82,16 +82,16 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background: #f1f9f8;
-  border: 1px solid #e2f0ee;
+  background: #f1f9f3;
+  border: 1px solid #e2f0e6;
   border-radius: 6px;
   padding: 4px 10px;
   font-size: 11.5px;
-  color: #476963;
+  color: #476951;
 }
 
 .billing-patient-meta b {
-  color: #0d4c42;
+  color: #104921;
   font-weight: 750;
 }
 
@@ -121,7 +121,7 @@
 }
 
 .billing-receipt-field label {
-  color: #0d4c42;
+  color: #104921;
   font-size: 13.5px;
   font-weight: 700;
 }
@@ -129,11 +129,11 @@
 .billing-receipt-field input,
 .billing-receipt-field select {
   height: 42px;
-  border: 1px solid #cbe1dd;
+  border: 1px solid #cbe1d2;
   border-radius: 8px;
   font-size: 14px;
   font-weight: 750;
-  color: #09302a;
+  color: #0a2f15;
   background: #ffffff;
   padding: 8px 14px;
   box-sizing: border-box;
@@ -141,7 +141,7 @@
 
 .billing-receipt-field input:focus,
 .billing-receipt-field select:focus {
-  border-color: #0bd1a9;
+  border-color: #1c823a;
   outline: 2px solid rgba(11, 209, 169, 0.15);
 }
 
@@ -190,9 +190,9 @@
 }
 
 .billing-readonly-input {
-  background: #f1f9f8 !important;
-  color: #476963 !important;
-  border-color: #cbe1dd !important;
+  background: #f1f9f3 !important;
+  color: #476951 !important;
+  border-color: #cbe1d2 !important;
   cursor: not-allowed !important;
 }
 
@@ -201,27 +201,27 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  background: #f8fcfb;
-  border: 1px solid #e2f0ee;
+  background: #f8fcf9;
+  border: 1px solid #e2f0e6;
   border-radius: 8px;
   padding: 9px 14px;
   margin-bottom: 18px;
   font-size: 12.5px;
-  color: #476963;
+  color: #476951;
 }
 
 .billing-calc-summary span b {
-  color: #0d4c42;
+  color: #104921;
   font-weight: 750;
 }
 
 .billing-calc-summary .divider {
-  color: #cbe1dd;
+  color: #cbe1d2;
   font-weight: 300;
 }
 
 .billing-calc-summary .collect-now-highlight {
-  color: #0bd1a9 !important;
+  color: #1c823a !important;
 }
 
 .billing-calc-summary .due-text-red {
@@ -256,16 +256,16 @@
 }
 
 .billing-due-input {
-  background: #f8fcfb !important;
-  color: #09302a !important;
+  background: #f8fcf9 !important;
+  color: #0a2f15 !important;
   font-weight: 800 !important;
-  border-color: #cbe1dd !important;
+  border-color: #cbe1d2 !important;
 }
 
 .billing-due-input-cleared {
-  background: #ecfdf5 !important;
-  color: #06957f !important;
-  border-color: #a7f3d0 !important;
+  background: #eefbf2 !important;
+  color: #1b8039 !important;
+  border-color: #adeec0 !important;
 }
 
 .billing-receipt-actions {
@@ -285,7 +285,7 @@
 .billing-btn-save {
   height: 42px;
   padding: 0 24px;
-  background: #07a18a;
+  background: #1c823a;
   color: #ffffff;
   font-weight: 700;
   font-size: 13.5px;
@@ -296,7 +296,7 @@
 }
 
 .billing-btn-save:hover:not(:disabled) {
-  background: #0bd1a9;
+  background: #1c823a;
 }
 
 .billing-btn-save:disabled {
@@ -305,7 +305,7 @@
 }
 
 .billing-btn-collected {
-  background: #06957f !important;
+  background: #1b8039 !important;
 }
 
 .billing-btn-invoice {
@@ -316,12 +316,12 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
+  background: #eefbf2;
+  border: 1px solid #adeec0;
   border-radius: 9px;
   padding: 12px 18px;
   margin-top: 18px;
-  color: #0a5b4f;
+  color: #125325;
   font-size: 13px;
   flex-wrap: wrap;
 }
@@ -331,7 +331,7 @@
   place-items: center;
   width: 28px;
   height: 28px;
-  background: #08c1a5;
+  background: #1c823a;
   color: #ffffff;
   border-radius: 50%;
   font-size: 15px;
@@ -347,7 +347,7 @@
 
 .billing-collected-text strong {
   font-weight: 800;
-  color: #084c42;
+  color: #0f451f;
   font-size: 13.5px;
 }
 
@@ -369,7 +369,7 @@
 }
 
 .billing-row-selected {
-  background: #f2fcfa !important;
+  background: #f2fcf5 !important;
 }
 
 .due-badge {
@@ -388,8 +388,8 @@
   display: inline-block;
   padding: 2px 8px;
   border-radius: 4px;
-  background: #f1f9f8;
-  color: #476963;
+  background: #f1f9f3;
+  color: #476951;
   font-size: 12px;
   font-weight: 600;
 }
@@ -415,9 +415,9 @@
   gap: 4px;
   max-width: 100%;
   padding: 3px;
-  border: 1px solid #dcf0ed;
+  border: 1px solid #dcf0e2;
   border-radius: 10px;
-  background: #f8fcfb;
+  background: #f8fcf9;
 }
 
 .billing-register-page-controls button {
@@ -425,7 +425,7 @@
   border: 1px solid transparent;
   border-radius: 7px;
   background: #fff;
-  color: #08c5a9;
+  color: #1c823a;
   box-shadow: none;
   font-size: 12px;
   font-weight: 650;
@@ -433,25 +433,25 @@
 }
 
 .billing-register-page-controls button:hover:not(:disabled) {
-  border-color: #caf3ec;
-  background: #f2fcfa;
+  border-color: #caf3d6;
+  background: #f2fcf5;
 }
 
 .billing-register-page-controls button:disabled {
   background: transparent;
-  color: #648b84;
+  color: #648b70;
 }
 
 .billing-register-page-number {
   padding: 0 5px;
-  color: #07a18a;
+  color: #1c823a;
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
 
 .billing-register-page-summary {
-  color: #476963;
+  color: #476951;
   font-size: 12px;
 }
 
