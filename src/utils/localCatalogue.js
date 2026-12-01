@@ -11,7 +11,7 @@ import { ARADHYA_TESTS, ARADHYA_PANELS } from '../constants/testCatalogue';
 import { LOCAL_AUTH } from '../constants';
 
 const STORE_KEY = 'aradhya-diagnostic-local-catalogue';
-const STORE_VERSION = 1;
+const STORE_VERSION = 2;
 
 export const CATALOGUE_CATEGORIES = [
   'Haematology',
