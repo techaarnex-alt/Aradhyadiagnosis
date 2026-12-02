@@ -1,3 +1,4 @@
+import FormulaManagement from './FormulaManagement';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../api';
@@ -40,6 +41,8 @@ const parseCataloguePath = () => {
 };
 
 export default function TestCatalogue() {
+  const formulaId = new URLSearchParams(window.location.search).get('formula');
+  const [showFormulas, setShowFormulas] = useState(Boolean(formulaId));
   const { printCatalogue } = useApp();
 
   // Route state
@@ -240,6 +243,9 @@ export default function TestCatalogue() {
           </p>
         </div>
         <div className="catalogue-page-head-actions">
+          <button type="button" className="secondary" onClick={() => setShowFormulas((current) => !current)}>
+            {showFormulas ? 'Close Formula Management' : 'Formula Management'}
+          </button>
           {printCatalogue && (
             <button type="button" className="secondary" onClick={printCatalogue}>
               Print test availability / Save PDF
@@ -259,6 +265,8 @@ export default function TestCatalogue() {
         onSelectCategory={handleCategorySelect}
         onOpenCategoryReorder={() => setShowCategoryReorderModal(true)}
       />
+
+      {showFormulas && <FormulaManagement initialId={formulaId} />}
 
       {notice && <div className="catalogue-notice-banner">{notice}</div>}
 

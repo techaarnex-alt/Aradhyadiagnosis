@@ -1,15 +1,7 @@
-import React from 'react';
-import {
-  TEST_GROUPS as FALLBACK_TEST_GROUPS,
-  DEFAULT_LAB_PROFILE,
-} from '../../constants';
-import {
-  testKey,
-  categoryForTest,
-  patientName,
-  date,
-  sortTestsByCatalogueOrder,
-} from '../../utils/helpers';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { DEFAULT_LAB_PROFILE } from '../../constants';
+import { patientName, date } from '../../utils/helpers';
+import { planReportPages, splitReportPage } from '../../utils/reportPagination';
 import { getResultFlag } from '../../utils/referenceRange';
 import { DoctorSignature, LetterheadLogo } from '../common/Icons';
 import './ReportDocument.css';
@@ -17,151 +9,54 @@ import './ReportDocument.css';
 export default function ReportDocument({
   report,
   patient,
-  testGroups = FALLBACK_TEST_GROUPS,
   labProfile = {},
   withoutLetterhead = false,
   pdfExport = false,
 }) {
+  const stackRef = useRef(null);
+  const initial = useMemo(() => planReportPages(report || {}), [report, withoutLetterhead, pdfExport]);
+  const [layout, setLayout] = useState(null);
+  const measured = layout?.initial === initial ? layout : null;
+  const pages = measured?.pages || initial;
+
+  useEffect(() => {
+    let mounted = true;
+    document.fonts?.ready.then(() => { if (mounted) setLayout(null); });
+    const reflow = () => setLayout(null);
+    window.addEventListener('resize', reflow);
+    return () => { mounted = false; window.removeEventListener('resize', reflow); };
+  }, [initial]);
+
+  // Measure each A4 page and move rows to the next page when they overflow.
+  useLayoutEffect(() => {
+    if (!stackRef.current || measured?.ready) return;
+    const sheets = Array.from(stackRef.current.querySelectorAll('.ar-report-page'));
+    const overflowingPages = sheets.flatMap((sheet, index) => {
+      const table = sheet.querySelector('.ar-report-table');
+      const end = sheet.querySelector('.ar-end');
+      const signature = sheet.querySelector('.ar-sign');
+      const footerTop = Math.min(
+        signature?.getBoundingClientRect().top ?? Infinity,
+        end?.getBoundingClientRect().top ?? Infinity
+      );
+      return table && table.getBoundingClientRect().bottom > footerTop - 4 ? [index] : [];
+    });
+    if (!overflowingPages.length) {
+      setLayout({ initial, pages, ready: true });
+      return;
+    }
+    const next = overflowingPages.reduceRight((plan, index) => splitReportPage(plan, index), pages);
+    if (next === pages) {
+      setLayout({ initial, pages, ready: true, overflow: true });
+      return;
+    }
+    const frame = requestAnimationFrame(() => setLayout({ initial, pages: next }));
+    return () => cancelAnimationFrame(frame);
+  }, [initial, measured, pages]);
+
   if (!report || !patient) return null;
 
-  const rawRows = report.tests || [];
-  const groupsList =
-    Array.isArray(testGroups) && testGroups.length
-      ? testGroups
-      : FALLBACK_TEST_GROUPS;
-
-  // Preserve custom saved sequence if present; otherwise default to Catalogue order
-  const effectiveRows = report.hasCustomItemOrder
-    ? [...rawRows].sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0))
-    : report.status !== 'Final'
-    ? sortTestsByCatalogueOrder(rawRows, groupsList)
-    : rawRows;
-
-  const PAGE_SIZE = 10;
-  const chunks = [];
-
-  const getProfileForTest = (test) => {
-    const cat = String(test.category || '').trim();
-    if (cat && cat.toLowerCase() !== 'general') {
-      return cat;
-    }
-    const matchedGroup = groupsList.find((g) =>
-      (g.catalogTests || g.tests || []).some((t) => {
-        const tName = typeof t === 'string' ? t : t?.name || t?.investigation || '';
-        if (testKey(tName) === testKey(test.name)) return true;
-        if (t?.parameters && Array.isArray(t.parameters)) {
-          return t.parameters.some((p) => testKey(p.name) === testKey(test.name));
-        }
-        return false;
-      })
-    );
-    if (matchedGroup) {
-      return matchedGroup.name;
-    }
-    const fallbackCategory = categoryForTest(test.name, groupsList);
-    if (fallbackCategory && fallbackCategory.toLowerCase() !== 'general') {
-      return fallbackCategory;
-    }
-    return 'Clinical Pathology';
-  };
-
-  // Helper to determine the selected bookable test / panel name for each row (e.g. CBC, LFT)
-  const getSelectedTestTitle = (test) => {
-    // 1. Direct parentPanelName from backend
-    if (test.parentPanelName && typeof test.parentPanelName === 'string' && test.parentPanelName.trim()) {
-      return test.parentPanelName.trim();
-    }
-
-    // 2. Direct match via bookedServiceId against report.bookedServices
-    if (test.bookedServiceId && Array.isArray(report.bookedServices) && report.bookedServices.length > 0) {
-      const matched = report.bookedServices.find(
-        (s) => String(s.serviceId) === String(test.bookedServiceId)
-      );
-      if (matched && matched.name) return matched.name.trim();
-    }
-
-    // 3. Match against report.bookedServices by parameter name or definition
-    if (Array.isArray(report.bookedServices) && report.bookedServices.length > 0) {
-      const direct = report.bookedServices.find(
-        (s) => testKey(s.name) === testKey(test.name)
-      );
-      if (direct) return direct.name.trim();
-
-      for (const service of report.bookedServices) {
-        const sKey = testKey(service.name);
-        for (const group of groupsList) {
-          const gTests = group.tests || group.catalogTests || [];
-          const candidate = gTests.find((gt) => testKey(gt.name || gt.investigation) === sKey);
-          if (candidate && Array.isArray(candidate.parameters)) {
-            const hasParam = candidate.parameters.some(
-              (p) => testKey(p.name) === testKey(test.name)
-            );
-            if (hasParam) return service.name.trim();
-          }
-        }
-      }
-    }
-
-    // 4. Match against catalogue (groupsList) for known multi-parameter panels (e.g. CBC, LFT, KFT)
-    for (const group of groupsList) {
-      const gTests = group.tests || group.catalogTests || [];
-      for (const t of gTests) {
-        if (Array.isArray(t.parameters) && t.parameters.length > 1) {
-          const hasParam = t.parameters.some(
-            (p) => testKey(p.name) === testKey(test.name)
-          );
-          if (hasParam) {
-            return (t.name || t.investigation || '').trim();
-          }
-        }
-      }
-    }
-
-    // 5. Fallback to individual test name
-    return (test.name || '').trim();
-  };
-
-  // Group consecutive rows sharing the same selected test / panel so each selected test starts on its own page
-  const testSections = [];
-  effectiveRows.forEach((test) => {
-    const testTitle = getSelectedTestTitle(test);
-    const dept = getProfileForTest(test);
-    const lastSection = testSections[testSections.length - 1];
-    if (lastSection && lastSection.testTitle.toLowerCase() === testTitle.toLowerCase()) {
-      lastSection.tests.push(test);
-    } else {
-      testSections.push({
-        testTitle,
-        department: dept,
-        tests: [test],
-      });
-    }
-  });
-
-  testSections.forEach((section) => {
-    const { testTitle, department, tests } = section;
-    if (!tests.length) return;
-
-    for (let i = 0; i < tests.length; i += PAGE_SIZE) {
-      chunks.push({
-        rows: tests.slice(i, i + PAGE_SIZE),
-        testTitle: i > 0 ? `${testTitle} (Continued)` : testTitle,
-        department: i > 0 ? `${department} (Continued)` : department,
-        isProfileEnd: i + PAGE_SIZE >= tests.length,
-      });
-    }
-  });
-
-  if (!chunks.length) {
-    chunks.push({
-      rows: [],
-      testTitle: 'Investigation',
-      department: 'Clinical Pathology',
-      isProfileEnd: true,
-    });
-  }
-
-  const labPhones =
+    const labPhones =
     labProfile.phones && labProfile.phones.length
       ? labProfile.phones.join(', ')
       : DEFAULT_LAB_PROFILE.phones.join(', ');
@@ -203,81 +98,66 @@ export default function ReportDocument({
 
   return (
     <div
-      className={`report-stack ${
-        withoutLetterhead ? 'without-letterhead' : ''
-      } ${pdfExport ? 'pdf-export' : ''}`}
+      ref={stackRef}
+      data-pagination-state={measured?.overflow ? 'overflow' : measured?.ready ? 'ready' : 'measuring'}
+      className={`report-stack ${withoutLetterhead ? 'without-letterhead' : ''} ${pdfExport ? 'pdf-export' : ''}`}
     >
-      {chunks.map((chunk, index) => {
-        const first = index === 0;
-        const last = index === chunks.length - 1;
+      {pages.map((chunk, index) => {
+        const last = index === pages.length - 1;
+        const continued = index > 0 && pages[index - 1].sectionIndex === chunk.sectionIndex;
+        const heading = chunk.title + (continued ? ' (Continued)' : '');
         return (
-          <article
-            key={index}
-            className={`ar-report-page ${
-              first ? 'first-page' : 'continuation-page'
-            }`}
-          >
+          <article key={index} className="ar-report-page">
             <div className="ar-report-watermark" aria-hidden="true" />
             <div className="ar-report-inner">
-              {first ? (
-                <>
-                  <header className="ar-letterhead">
-                    <div className="ar-reg">Reg. No. {labRegNo}</div>
-                    <div className="ar-logo-box">
-                      <LetterheadLogo />
-                      <h1>
-                        <span>ARADHYA</span> DIAGNOSTIC
-                      </h1>
-                    </div>
-                    <div className="ar-address">
-                      <b>⌖ {addressLine1}</b>
-                      <br />
-                      {addressLine2}
-                      <br />☎ {labPhones}
-                      <br />✉ {labEmail}
-                    </div>
-                  </header>
-                  <section className="ar-patient-box">
-                    <div>
-                      <p>
-                        <strong>Patient ID</strong>: {patient.id || '—'}
-                      </p>
-                      <p>
-                        <strong>Patient Name</strong>:{' '}
-                        {patientName(patient) || '—'}
-                      </p>
-                      <p>
-                        <strong>Referred By</strong>:{' '}
-                        {patient.reference || 'Self'}
-                      </p>
-                      <p>
-                        <strong>Collected By</strong>: Self
-                      </p>
-                    </div>
-                    <div>
-                      <p>
-                        <strong>Date of Collection</strong>:{' '}
-                        {report.collectedOn || report.createdOn || date()}
-                      </p>
-                      <p>
-                        <strong>Age / Gender</strong>: {ageLabel} &nbsp; /
-                        &nbsp;{String(patient.gender || '—').toUpperCase()}
-                      </p>
-                      <p>
-                        <strong>Date of Printed</strong>:{' '}
-                        {report.reportedOn || date()}
-                      </p>
-                    </div>
-                  </section>
-                </>
-              ) : (
-                <div className="ar-continuation-title">
-                  <b>
-                    Report No. : {report.number} · {patientName(patient)} ({patient.id})
-                  </b>
-                  <span>{chunk.testTitle || 'Continued'}</span>
+              <header className="ar-letterhead">
+                <div className="ar-reg">Reg. No. {labRegNo}</div>
+                <div className="ar-logo-box">
+                  <LetterheadLogo />
+                  <h1>
+                    <span>ARADHYA</span> DIAGNOSTIC
+                  </h1>
                 </div>
-              )}
+                <div className="ar-address">
+                  <b>⌖ {addressLine1}</b>
+                  <br />
+                  {addressLine2}
+                  <br />☎ {labPhones}
+                  <br />✉ {labEmail}
+                </div>
+              </header>
+              <section className="ar-patient-box">
+                <div>
+                  <p>
+                    <strong>Patient ID</strong>: {patient.id || '—'}
+                  </p>
+                  <p>
+                    <strong>Patient Name</strong>:{' '}
+                    {patientName(patient) || '—'}
+                  </p>
+                  <p>
+                    <strong>Referred By</strong>:{' '}
+                    {patient.reference || 'Self'}
+                  </p>
+                  <p>
+                    <strong>Collected By</strong>: Self
+                  </p>
+                </div>
+                <div>
+                  <p>
+                    <strong>Date of Collection</strong>:{' '}
+                    {report.collectedOn || report.createdOn || date()}
+                  </p>
+                  <p>
+                    <strong>Age / Gender</strong>: {ageLabel} &nbsp; /
+                    &nbsp;{String(patient.gender || '—').toUpperCase()}
+                  </p>
+                  <p>
+                    <strong>Date of Printed</strong>:{' '}
+                    {report.reportedOn || date()}
+                  </p>
+                </div>
+              </section>
               <table className="ar-report-table">
                 <thead>
                   <tr>
@@ -294,43 +174,48 @@ export default function ReportDocument({
                 <tbody>
                   <tr className="ar-department-row">
                     <td colSpan="4">
-                      <div className="ar-department">
-                        {String(chunk.testTitle || chunk.department).toUpperCase()}
-                      </div>
+                      <div className="ar-department">{String(heading).toUpperCase()}</div>
                     </td>
                   </tr>
-                  {chunk.rows.map((test) => {
-                    const flag = getResultFlag(test.value, test.range, test.alertable, patient.gender);
+                  {chunk.rows.map(({ row: test, key, continuation }) => {
+                    const flag = continuation ? '' : (test.resultFlag ?? getResultFlag(test.value, test.range, test.alertable, patient.gender));
+                    const observed = test.resultDisplay ?? test.value;
+                    const narrative = test.testType === 'document' || test.inputType === 'multiline' ||
+                      test.resultConfig?.control === 'document' || String(observed ?? '').length > 200;
                     return (
-                      <tr
-                        key={test.name}
-                        className={flag ? 'out-of-range' : ''}
-                      >
-                        <td>
-                          <b className="test-name report-test-name">
-                            {test.name.toUpperCase()}
-                          </b>
-                          <br />
-                          <span className="ar-method">
-                            Method / As per laboratory protocol
-                          </span>
-                        </td>
-                        <td>
-                          <span className="report-observed">
-                            {flag && <span className="report-observed-flag">{flag}</span>}
-                            <b className="report-observed-value">{test.value || '—'}</b>
-                          </span>
-                        </td>
-                        <td>{test.unit}</td>
-                        <td>{test.range}</td>
-                      </tr>
+                      <React.Fragment key={key}>
+                        <tr
+                          data-report-item-id={continuation ? undefined : test.reportItemId}
+                          className={flag ? 'out-of-range' : ''}
+                        >
+                          <td>
+                            <b className="test-name report-test-name">
+                              {(test.name || 'Investigation').toUpperCase()}{continuation ? ' (Continued)' : ''}
+                            </b>
+                          </td>
+                          <td>
+                            <span className="report-observed">
+                              {flag && <span className="report-observed-flag">{flag}</span>}
+                              {!narrative && <b className="report-observed-value">{observed || (continuation ? '' : '—')}</b>}
+                            </span>
+                          </td>
+                          <td>{continuation ? '' : test.unit}</td>
+                          <td>{continuation ? '' : test.range}</td>
+                        </tr>
+                        {((narrative && observed) || test.remark) && (
+                          <tr className="report-narrative-row">
+                            <td colSpan="4">
+                              {narrative && observed && <div>{observed}</div>}
+                              {test.remark && <small className="report-row-remark">{test.remark}</small>}
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
                     );
                   })}
                 </tbody>
               </table>
-              {(chunk.isProfileEnd || last) && (
-                <div className="ar-end">End of Report</div>
-              )}
+              {last && <div className="ar-end">End of Report</div>}
             </div>
             <footer className="ar-sign">
               <div className="ar-tech">
@@ -350,11 +235,6 @@ export default function ReportDocument({
                     <br />
                   </React.Fragment>
                 ))}
-                <span className="sub">
-                  Collected Sample Received
-                  <br />
-                  Sample Processed and Reported at Aradhya Diagnostic
-                </span>
               </div>
               <div className="ar-path">
                 <DoctorSignature />
@@ -369,7 +249,7 @@ export default function ReportDocument({
               </div>
             </footer>
             <div className="ar-page-number">
-              Page {index + 1} of {chunks.length}
+              Page {index + 1} of {pages.length}
             </div>
           </article>
         );

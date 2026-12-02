@@ -134,7 +134,7 @@
   border-radius: 4px;
   background: rgba(249, 252, 251, 0.82);
   font-family: Arial, sans-serif;
-  font-size: 10px; /* patient info: Arial bold 10px */
+  font-size: 14px; /* patient info: Arial bold 10px */
   font-weight: 700;
   line-height: 1.7;
 }
@@ -147,7 +147,7 @@
   display: inline-block;
   min-width: 34mm;
   color: #274a31;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.045em;
   text-transform: uppercase;
@@ -167,17 +167,17 @@
 .ar-report-table {
   width: 100%;
   margin-top: 10px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0 1.5mm; /* 1.5 mm gap between rows, no table lines */
   table-layout: fixed;
   font-family: Arial, sans-serif;
-  font-size: 10px; /* test name, result, unit: Arial 10px */
+  font-size: 13px; /* test name, result, unit: Arial 10px */
   font-weight: 400;
 }
 
 .ar-report-table th {
   padding: 7px 8px;
-  border-top: 1.5px solid #476f53;
-  border-bottom: 1.5px solid #476f53;
+  border: 0;
   background: #e9f4ec;
   color: #234f30;
   font: 700 8.5px Arial, sans-serif;
@@ -212,8 +212,8 @@
 }
 
 .ar-report-table td {
-  padding: 11px 8px;
-  border-bottom: 1px solid #ccdcd1;
+  padding: 8px 8px;
+  border: 0;
   vertical-align: top;
 }
 
@@ -222,7 +222,7 @@
 }
 
 .ar-report-table .test-name {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 400;
   letter-spacing: 0.02em;
   color: #233f2b;
@@ -236,7 +236,7 @@
 }
 
 .ar-report-table td:nth-child(2) b {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 400; /* normal result: Arial 10px */
 }
 
@@ -276,7 +276,7 @@
 
 /* biological reference range: Arial 9.5px */
 .ar-report-table td:nth-child(4) {
-  font-size: 9.5px;
+  font-size: 13px;
 }
 
 /* interpretation / notes: Arial 9px */
@@ -323,18 +323,20 @@
 
 /* ---------- Footer: technicians + pathologist ---------- */
 .ar-sign {
-  position: relative;
+  position: absolute;
   z-index: 2;
-  margin-top: 10mm;
+  left: 12mm;
+  right: 12mm;
+  bottom: 10mm;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 30px;
   align-items: end;
-  padding-top: 10px;
+  padding-top: 8px;
   border-top: 1px solid #b9ccbf;
   font-family: Arial, sans-serif;
-  font-size: 8px; /* footer: Arial 8px */
-  line-height: 1.48;
+  font-size: 10px; /* footer: Arial 8px */
+  line-height: 1.4;
 }
 
 .ar-tech b,
@@ -347,14 +349,14 @@
 
 .ar-tech .sub {
   display: block;
-  margin-top: 8px;
+  margin-top: 5px;
   font-size: 8px;
 }
 
 .technician-signature-space {
   width: 140px;
-  height: 40px;
-  margin-bottom: 5px;
+  height: 22px;
+  margin-bottom: 4px;
   border-bottom: 1px solid #777;
 }
 
@@ -364,8 +366,8 @@
 
 .ar-path .doctor-signature-image {
   display: block;
-  width: 115px;
-  height: 40px;
+  width: 105px;
+  height: 65px;
   margin: 0 0 2px auto;
   object-fit: contain;
   object-position: right bottom;
@@ -389,7 +391,7 @@
   position: absolute;
   z-index: 2;
   right: 12mm;
-  bottom: 5mm;
+  bottom: 4mm;
   font: 400 9px Arial, sans-serif; /* page number */
   color: #8aa19b;
 }
@@ -430,6 +432,7 @@
 }
 
 @media print {
+
   .preview-head,
   header.preview-head,
   .page-head,
@@ -488,4 +491,36 @@
   .ar-report-page {
     min-width: 0;
   }
+}
+
+.report-stack.pdf-export .report-paper {
+  margin: 0;
+  box-shadow: none;
+}
+
+.report-table .report-observed-value,
+.report-table .report-narrative-row td,
+.report-table .report-row-remark {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.report-table .report-narrative-row td[colspan] {
+  text-align: left;
+}
+
+.report-stack.pdf-export .ar-report-page {
+  margin: 0;
+  box-shadow: none;
+}
+
+.ar-report-table .report-observed-value,
+.ar-report-table .report-narrative-row td,
+.ar-report-table .report-row-remark {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ar-report-table .report-narrative-row td[colspan] {
+  text-align: left;
 }

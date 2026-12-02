@@ -1,3 +1,5 @@
+import { normalizeReportItems } from '../utils/reportRows';
+import { createReportPdf, waitForReportPages } from '../utils/reportPdf';
 import React, {
   createContext,
   useContext,
@@ -523,25 +525,11 @@ export function AppProvider({ children }) {
               doctorId: r.doctorId || '',
               doctorPercentage: r.doctorSnapshot?.referralPercentage || 0,
               testGroups: r.testGroupNames || [],
+              version: r.version,
               bookedServices: r.bookedServices || [],
               invoice: r.invoice || null,
               hasCustomItemOrder: Boolean(r.hasCustomItemOrder),
-              tests: (r.items || []).map((item) => ({
-                name: item.testNameSnapshot,
-                unit: item.unitSnapshot,
-                range: item.rangeSnapshot,
-                inputType: item.inputType,
-                value: item.value || '',
-                remark: item.remark || '',
-                rate: item.rateSnapshot,
-                alertable: item.alertableSnapshot,
-                reportItemId: item._id,
-                testId: item.testId,
-                category: item.categorySnapshot || '',
-                displayOrder: item.displayOrder !== undefined ? item.displayOrder : 0,
-                bookedServiceId: item.bookedServiceId || '',
-                parentPanelName: item.parentPanelName || '',
-              })),
+              tests: normalizeReportItems(r.items || []),
             };
           });
           changed = true;
@@ -884,14 +872,15 @@ export function AppProvider({ children }) {
           referringDoctor?.backendId ||
           (referringDoctor?.id?.length === 24 ? referringDoctor.id : (doctorId && doctorId !== 'Self' ? doctorId : undefined)),
         tests: chosen.tests.map((t) => t.name),
+        bookableTestIds: chosen.bookableTestIds,
         testGroups: chosen.groups,
       });
       if (backendResult) {
         apiMsg = backendResult._apiMessage || 'Patient registered successfully';
       }
     } catch (err) {
-      console.warn('Backend registration fallback:', err);
-      apiErr = err.message || 'Server connection error';
+      setNotice(err.message || 'Patient registration failed.');
+      return;
     }
 
     const createdPatient = backendResult?.patient;
@@ -923,6 +912,7 @@ export function AppProvider({ children }) {
           id: createdReport._id,
           backendId: createdReport._id,
           number: createdReport.reportNumber,
+          version: createdReport.version,
           patientId: patient.id,
           sampleType,
           registeredOn: createdReport.registeredOn || registeredOn,
@@ -935,23 +925,9 @@ export function AppProvider({ children }) {
           doctorId: referringDoctor?.id || '',
           doctorPercentage: referringDoctor?.referralPercentage || 0,
           testGroups: chosen.groups,
+          bookedServices: createdReport.bookedServices || [],
           hasCustomItemOrder: Boolean(createdReport.hasCustomItemOrder),
-          tests: (createdReport.items || []).map((i) => ({
-            name: i.testNameSnapshot,
-            unit: i.unitSnapshot,
-            range: i.rangeSnapshot,
-            inputType: i.inputType,
-            value: i.value || '',
-            remark: i.remark || '',
-            rate: i.rateSnapshot,
-            alertable: i.alertableSnapshot,
-            reportItemId: i._id,
-            testId: i.testId,
-            category: i.categorySnapshot || '',
-            displayOrder: i.displayOrder !== undefined ? i.displayOrder : 0,
-            bookedServiceId: i.bookedServiceId || '',
-            parentPanelName: i.parentPanelName || '',
-          })),
+          tests: normalizeReportItems(createdReport.items || []),
         }
       : chosen.tests.length > 0
       ? {
@@ -1101,78 +1077,27 @@ export function AppProvider({ children }) {
     );
     const identifier = existing?.backendId || existing?.id || reportId;
 
-    let backendResult = null;
-    let apiMsg = '';
-    let apiErr = '';
-
-    try {
-      backendResult = await api.updateReport(identifier, payload);
-      if (backendResult) {
-        apiMsg = backendResult._apiMessage || 'Report updated successfully';
-      }
-    } catch (err) {
-      console.warn('Backend updateReport fallback:', err);
-      apiErr = err.message || 'Server connection error';
-    }
-
+    const backendResult = await api.updateReport(identifier, { ...payload, expectedVersion: existing?.version });
     const updatedReport = {
       ...existing,
-      ...payload,
-      id: existing?.id || reportId,
-      backendId: existing?.backendId || backendResult?._id,
-      number: existing?.number || reportId,
-      status: payload.status || existing?.status || 'Final',
-      sampleType: payload.sampleType || existing?.sampleType || 'Blood',
-      reportedOn: payload.reportedOn !== undefined ? payload.reportedOn : existing?.reportedOn,
-      fee: payload.fee !== undefined ? Number(payload.fee) : existing?.fee,
-      discount: payload.discount !== undefined ? Number(payload.discount) : existing?.discount,
-      paid: payload.paid !== undefined ? Number(payload.paid) : existing?.paid,
-      tests: (existing?.tests || []).map((t) => {
-        const itemInput = (payload.items || payload.tests || []).find(
-          (item) =>
-            item.name?.toLowerCase() === t.name?.toLowerCase() ||
-            item.testName?.toLowerCase() === t.name?.toLowerCase() ||
-            (item.reportItemId && item.reportItemId === t.reportItemId)
-        );
-        if (itemInput) {
-          return {
-            ...t,
-            value: itemInput.value !== undefined ? itemInput.value : t.value,
-            unit: itemInput.unit !== undefined ? itemInput.unit : t.unit,
-            range: itemInput.range || itemInput.referenceRange || t.range,
-            remark: itemInput.remark !== undefined ? itemInput.remark : t.remark,
-          };
-        }
-        return t;
-      }),
+      id: existing?.id || backendResult._id,
+      backendId: backendResult._id,
+      status: backendResult.status,
+      version: backendResult.version,
+      sampleType: backendResult.sampleType,
+      reportedOn: backendResult.reportedOn,
+      collectedOn: backendResult.collectedOn,
+      fee: backendResult.fee,
+      discount: backendResult.discount,
+      paid: backendResult.paid,
+      bookedServices: backendResult.bookedServices ?? existing?.bookedServices,
+      tests: backendResult.items ? normalizeReportItems(backendResult.items, existing?.tests) : existing?.tests || [],
     };
-
     save((current) => ({
       ...current,
-      reports: current.reports.map((r) =>
-        r.id === updatedReport.id || r.backendId === updatedReport.backendId || r.number === updatedReport.number
-          ? updatedReport
-          : r
-      ),
+      reports: current.reports.map((report) => report.id === updatedReport.id ? updatedReport : report),
     }));
-
-    if (backendResult) {
-      setNotice({
-        message: apiMsg || 'Report updated successfully',
-        type: 'success',
-      });
-    } else if (apiErr) {
-      setNotice({
-        message: `Saved locally: ${apiErr}`,
-        type: 'warning',
-      });
-    } else {
-      setNotice({
-        message: 'Report updated successfully',
-        type: 'success',
-      });
-    }
-
+    setNotice({ message: backendResult._apiMessage || 'Report updated successfully', type: 'success' });
     return updatedReport;
   };
 
@@ -1188,24 +1113,28 @@ export function AppProvider({ children }) {
       range: String(values.get(`${test.name}-range`) || test.range || '').trim(),
       remark: String(values.get(`${test.name}-remark`) || '').trim(),
     }));
-    if (tests.some((test) => !test.value)) {
+    if (tests.some((test) => !test.optional && !test.formulaSnapshot && (test.optionIds ? !test.optionIds.length : !test.value))) {
       setNotice('Enter every observed value before finalising.');
       return;
     }
 
     const targetId =
       report.backendId || (report.id?.length === 24 ? report.id : null);
-    if (targetId) {
+    if (!targetId) {
+      setNotice('This report must be saved on the server before finalization.');
+      return;
+    }
+    let finalized;
+    {
       try {
         const resultsPayload = tests.map((t) => ({
           reportItemId: t.reportItemId,
           testName: t.name,
-          value: t.value,
-          unit: t.unit,
-          referenceRange: t.range,
+          ...(t.formulaSnapshot ? (t.override ? { override: t.override } : {}) : t.optionIds ? { optionIds: t.optionIds } : { value: t.value }),
           remark: t.remark,
         }));
-        await api.finalizeReport(targetId, {
+        finalized = await api.finalizeReport(targetId, {
+          expectedVersion: report.version,
           items: resultsPayload,
           reportedOn: customReportedOn,
         });
@@ -1219,8 +1148,10 @@ export function AppProvider({ children }) {
     const updated = {
       ...report,
       status: 'Final',
+      version: finalized?.version,
       reportedOn: customReportedOn,
-      tests,
+      bookedServices: finalized?.bookedServices ?? report.bookedServices,
+      tests: finalized?.items ? normalizeReportItems(finalized.items, tests) : tests,
     };
     save({
       ...data,
@@ -1268,39 +1199,12 @@ export function AppProvider({ children }) {
               String(r.backendId) === targetId ||
               String(r.number) === targetId
             ) {
-              const updatedItems = res.items || [];
-              const testMap = new Map();
-              (r.tests || []).forEach((t) =>
-                testMap.set(String(t.reportItemId || t.name), t)
-              );
-
-              const newTests = updatedItems.map((item) => {
-                const existing =
-                  testMap.get(String(item._id)) ||
-                  testMap.get(item.testNameSnapshot);
-                return {
-                  ...(existing || {}),
-                  name: item.testNameSnapshot,
-                  unit: item.unitSnapshot,
-                  range: item.rangeSnapshot,
-                  inputType: item.inputType,
-                  value:
-                    item.value !== undefined ? item.value : existing?.value || '',
-                  remark:
-                    item.remark !== undefined
-                      ? item.remark
-                      : existing?.remark || '',
-                  rate: item.rateSnapshot,
-                  alertable: item.alertableSnapshot,
-                  reportItemId: item._id,
-                  testId: item.testId,
-                  category: item.categorySnapshot || existing?.category || '',
-                  displayOrder: item.displayOrder,
-                };
-              });
+              const newTests = res.items ? normalizeReportItems(res.items, r.tests) : r.tests;
 
               return {
                 ...r,
+                version: res.version,
+                bookedServices: res.bookedServices ?? r.bookedServices,
                 hasCustomItemOrder: true,
                 tests: newTests,
               };
@@ -1335,20 +1239,7 @@ export function AppProvider({ children }) {
           window.requestAnimationFrame(resolve)
         )
       );
-      const reportElement = document.querySelector('.report-stack');
-      if (!reportElement) throw new Error('Report preview is unavailable.');
-      const { default: html2pdf } = await import('html2pdf.js');
-      const pdf = await html2pdf()
-        .set({
-          margin: 0,
-          filename: fileName,
-          image: { type: 'jpeg', quality: 0.98 },
-          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-          pagebreak: { mode: ['css', 'legacy'] },
-        })
-        .from(reportElement)
-        .outputPdf('blob');
+      const pdf = await createReportPdf(document.querySelector('.preview-container .report-stack'));
       const file = new File([pdf], fileName, { type: 'application/pdf' });
       if (navigator.canShare?.({ files: [file] }) && navigator.share) {
         try {
@@ -1491,8 +1382,8 @@ export function AppProvider({ children }) {
         apiMsg = backendReport._apiMessage || 'Draft report created successfully';
       }
     } catch (err) {
-      console.warn('Backend create report fallback:', err);
-      apiErr = err.message || 'Server connection error';
+      setNotice(err.message || 'Booking failed.');
+      return;
     }
 
     const report = backendReport
@@ -1516,25 +1407,11 @@ export function AppProvider({ children }) {
             backendReport.doctorSnapshot?.referralPercentage ??
             0,
           testGroups: chosen.groups,
+          version: backendReport.version,
           bookedServices: backendReport.bookedServices || [],
           invoice: backendReport.invoice || null,
           hasCustomItemOrder: Boolean(backendReport.hasCustomItemOrder),
-          tests: (backendReport.items || []).map((i) => ({
-            name: i.testNameSnapshot,
-            unit: i.unitSnapshot,
-            range: i.rangeSnapshot,
-            inputType: i.inputType,
-            value: i.value || '',
-            remark: i.remark || '',
-            rate: i.rateSnapshot,
-            alertable: i.alertableSnapshot,
-            reportItemId: i._id,
-            testId: i.testId,
-            category: i.categorySnapshot || '',
-            displayOrder: i.displayOrder !== undefined ? i.displayOrder : 0,
-            bookedServiceId: i.bookedServiceId || '',
-            parentPanelName: i.parentPanelName || '',
-          })),
+          tests: normalizeReportItems(backendReport.items || []),
         }
       : {
           id: crypto.randomUUID(),
@@ -1883,12 +1760,19 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     if (!reportPrintMode || !selected) return;
-    printDocument(
-      `Aradhya-Report-${selected.number}${
-        reportPrintMode === 'without' ? '-without-letterhead' : ''
-      }`
-    );
-    setReportPrintMode(null);
+    let cancelled = false;
+    const print = async () => {
+      try {
+        await waitForReportPages(document.querySelector('.preview-container .report-stack'));
+        if (!cancelled) printDocument(`Aradhya-Report-${selected.number}${reportPrintMode === 'without' ? '-without-letterhead' : ''}`);
+      } catch (error) {
+        if (!cancelled) setNotice(error.message);
+      } finally {
+        if (!cancelled) setReportPrintMode(null);
+      }
+    };
+    print();
+    return () => { cancelled = true; };
   }, [reportPrintMode, selected]);
 
   const handleLogin = async (event) => {

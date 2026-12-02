@@ -7,7 +7,6 @@ export default function ReportPreview() {
     selected,
     selectedPatient,
     labProfile,
-    testGroups,
     reportPrintMode,
     reportPrintOption,
     setReportPrintOption,
@@ -67,7 +66,6 @@ export default function ReportPreview() {
         report={selected}
         patient={selectedPatient}
         labProfile={labProfile}
-        testGroups={testGroups}
         withoutLetterhead={
           reportPrintOption === 'without' ||
           reportPrintMode === 'without' ||

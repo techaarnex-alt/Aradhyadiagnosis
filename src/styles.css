@@ -3752,14 +3752,14 @@ button:hover {
 
 .patient-card b {
   font-family: Arial, Helvetica, sans-serif;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: bold;
   color: #16672e;
 }
 
 .patient-card span {
   font-family: Arial, Helvetica, sans-serif;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: bold;
   color: #0a2e15;
 }
@@ -3816,7 +3816,7 @@ button:hover {
 
 .report-table tbody tr:not(.department) td:first-child b {
   font-family: Arial, Helvetica, sans-serif;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: normal;
   color: #16672e;
 }
@@ -3830,7 +3830,7 @@ button:hover {
 
 .report-table tbody tr:not(.department):not(.out-of-range) td:nth-child(2) b {
   font-family: Arial, Helvetica, sans-serif;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: normal;
   color: #16672e;
 }
@@ -3872,14 +3872,14 @@ button:hover {
 /* 8. Reference Range & Units (Arial Regular 9.5px) */
 .report-table tbody tr:not(.department) td:nth-child(3) {
   font-family: Arial, Helvetica, sans-serif;
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: normal;
   color: #16672e;
 }
 
 .report-table tbody tr:not(.department) td:nth-child(4) {
   font-family: Arial, Helvetica, sans-serif;
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: normal;
   color: #16672e;
 }
@@ -4884,4 +4884,41 @@ button:hover {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+/* Keep the control and interpretation columns aligned in Result Entry. */
+.clinical-result-table {
+  min-width: 740px;
+}
+
+.result-table.clinical-result-table th:nth-child(1) {
+  width: 7%;
+}
+
+.result-table.clinical-result-table th:nth-child(2) {
+  width: 21%;
+}
+
+.result-table.clinical-result-table th:nth-child(3) {
+  width: 10%;
+}
+
+.result-table.clinical-result-table th:nth-child(4) {
+  width: 21%;
+}
+
+.result-table.clinical-result-table th:nth-child(5) {
+  width: 10%;
+}
+
+.result-table.clinical-result-table th:nth-child(6) {
+  width: 17%;
+}
+
+.result-table.clinical-result-table th:nth-child(7) {
+  width: 14%;
+}
+
+.clinical-result-table input[type='radio'] {
+  width: auto;
 }

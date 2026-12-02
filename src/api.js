@@ -40,7 +40,40 @@ const handleResponse = async (res) => {
   return json.data;
 };
 
+async function request(path, method = 'GET', body, signal) {
+  return handleResponse(await fetch(API_BASE + path, {
+    method, headers: getAuthHeaders(), signal,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  }));
+}
 export const api = {
+  resultOptionTemplates() {
+    return request('/result-option-templates');
+  },
+  formulas(path = '', method, body) {
+    return request('/formulas' + path, method, body);
+  },
+  dependencyCandidates(testId, parameterId, formulaId, version, variable, search, signal) {
+    const query = new URLSearchParams({ formulaId, version, variable, search });
+    return request('/test-catalogue/tests/' + encodeURIComponent(testId) + '/parameters/' +
+      encodeURIComponent(parameterId) + '/dependency-candidates?' + query, 'GET', undefined, signal);
+  },
+  saveCalculationInputs(reportId, data) {
+    return request('/reports/' + encodeURIComponent(reportId) + '/results/calculation-inputs', 'PATCH', data);
+  },
+  parameterConfig(testId, paramId, action = 'result-config', method, body) {
+    return request('/test-catalogue/tests/' + encodeURIComponent(testId) +
+      '/parameters/' + encodeURIComponent(paramId) + '/' + action, method, body);
+  },
+  reportFormulaPreviews(id, signal) {
+    return request('/reports/' + encodeURIComponent(id) + '/results/formula-previews', 'GET', undefined, signal);
+  },
+  applyApprovedFormulas(id, expectedVersion) {
+    return request('/reports/' + encodeURIComponent(id) + '/results/apply-approved-formulas', 'POST', { expectedVersion });
+  },
+  previewReportResults(id, items, signal) {
+    return request('/reports/' + encodeURIComponent(id) + '/results/preview', 'POST', { items }, signal);
+  },
   async getReportReadyNotifications(signal) {
     const res = await fetch(`${API_BASE}/dashboard/report-notifications`, {
       headers: getAuthHeaders(),
@@ -263,11 +296,11 @@ export const api = {
     return handleResponse(res);
   },
 
-  async saveResults(reportId, items) {
+  async saveResults(reportId, items, expectedVersion) {
     const res = await fetch(`${API_BASE}/reports/${reportId}/results`, {
       method: 'PATCH',
       headers: getAuthHeaders(),
-      body: JSON.stringify({ items }),
+      body: JSON.stringify({ items, expectedVersion }),
     });
     return handleResponse(res);
   },

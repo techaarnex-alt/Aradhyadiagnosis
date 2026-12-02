@@ -1,3 +1,4 @@
+import ParameterConfigPanel from './ParameterConfigPanel';
 import React, { useState, useEffect } from 'react';
 import { api } from '../../api';
 import { REQUIRED_CATEGORIES } from './CategoryNav';
@@ -252,6 +253,7 @@ export default function TestEdit({
         orderable: Boolean(formData.orderable),
         parameters: formData.parameters.map((p, idx) => ({
           ...p,
+          unit: p.unitOverride === '' && p.unit === p.linkedDetails?.unit ? '' : p.unit,
           order: idx + 1,
           rate: Number(p.rate) || 0,
           optional: Boolean(p.optional),
@@ -669,6 +671,7 @@ export default function TestEdit({
           </button>
         </div>
       </form>
+      {testId && <ParameterConfigPanel testId={testId} parameters={formData.parameters} editable />}
 
       {/* Add Parameter Modal */}
       {showAddParamModal && (

@@ -1,3 +1,4 @@
+import { api } from '../../api';
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { SAMPLE_TYPES } from '../../constants';
@@ -17,6 +18,8 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
     tests: [],
   });
 
+  const { currentUser } = useApp();
+  const [reopenReason, setReopenReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -35,6 +38,8 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
           range: t.range || '',
           remark: t.remark || '',
           reportItemId: t.reportItemId || '',
+          resultConfig: t.resultConfig,
+          formulaSnapshot: t.formulaSnapshot,
         })),
       });
       setError('');
@@ -52,6 +57,28 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
   }, [isOpen, onClose]);
 
   if (!isOpen || !report) return null;
+
+  if (report.status === 'Final') {
+    const canReopen = ['administrator', 'pathologist'].includes(currentUser?.role);
+    return <div className="modal-backdrop"><section className="modal-container edit-report-modal p-4" role="dialog" aria-label="Reopen report">
+      <h2>Finalized report</h2>
+      {canReopen && <form className="grid gap-2" onSubmit={async (event) => {
+        event.preventDefault();
+        setSubmitting(true);
+        try {
+          await api.reopenReport(report.backendId || report.id, reopenReason);
+          window.location.reload();
+        } catch (err) { setError(err.message); }
+        finally { setSubmitting(false); }
+      }}>
+        <label>Clinical reason <textarea minLength={5} required value={reopenReason}
+          onChange={(event) => setReopenReason(event.target.value)} /></label>
+        <button type="submit" disabled={submitting}>Reopen for correction</button>
+      </form>}
+      {error && <p role="alert">{error}</p>}
+      <button type="button" onClick={onClose}>Close</button>
+    </section></div>;
+  }
 
   const handleFieldChange = (e) => {
     const { name, value } = e.target;
@@ -73,12 +100,11 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
     setSubmitting(true);
     try {
       await updateReport(report.id, {
-        status: formData.status,
         sampleType: formData.sampleType,
         reportedOn: formData.reportedOn.trim(),
         collectedOn: formData.collectedOn.trim(),
         fee: Number(formData.fee),
-        items: formData.tests.map((t) => ({
+        items: formData.tests.filter((t) => !t.formulaSnapshot && !t.resultConfig).map((t) => ({
           reportItemId: t.reportItemId,
           testName: t.name,
           value: t.value.trim(),
@@ -136,18 +162,6 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
                 disabled
                 className="input-disabled"
               />
-            </label>
-
-            <label>
-              Status
-              <select
-                name="status"
-                value={formData.status}
-                onChange={handleFieldChange}
-              >
-                <option value="Final">Final</option>
-                <option value="Draft">Draft</option>
-              </select>
             </label>
 
             <label>
