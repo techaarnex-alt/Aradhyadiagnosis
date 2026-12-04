@@ -29,18 +29,27 @@ export function DoctorRow({ doctor, reports, onSave }) {
   weekStart.setDate(today.getDate() - ((today.getDay() + 6) % 7));
   const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
 
-  const formatEarnings = (value) => `₹${value.toFixed(2)}`;
+  const formatEarnings = (value) => `₹${Number(value || 0).toFixed(2)}`;
 
-  const todayEarnings = earningsForPeriod(
-    reports.filter(
-      (report) =>
-        dateFromRecord(report.createdOn)?.getTime() === today.getTime()
-    ),
-    doctor.id,
-    today
-  );
-  const weeklyEarnings = earningsForPeriod(reports, doctor.id, weekStart);
-  const monthlyEarnings = earningsForPeriod(reports, doctor.id, monthStart);
+  const todayEarnings =
+    doctor.earnings?.today !== undefined
+      ? Number(doctor.earnings.today)
+      : earningsForPeriod(
+          reports.filter(
+            (report) =>
+              dateFromRecord(report.createdOn)?.getTime() === today.getTime()
+          ),
+          doctor.id,
+          today
+        );
+  const weeklyEarnings =
+    doctor.earnings?.week !== undefined
+      ? Number(doctor.earnings.week)
+      : earningsForPeriod(reports, doctor.id, weekStart);
+  const monthlyEarnings =
+    doctor.earnings?.month !== undefined
+      ? Number(doctor.earnings.month)
+      : earningsForPeriod(reports, doctor.id, monthStart);
 
   return (
     <tr>
@@ -78,7 +87,7 @@ export function DoctorRow({ doctor, reports, onSave }) {
           placeholder="Clinic / hospital address"
         />
       </td>
-      <td>
+      {/* <td>
         <label className="percentage-field">
           <input
             aria-label={`Referral percentage for ${doctor.name}`}
@@ -93,8 +102,8 @@ export function DoctorRow({ doctor, reports, onSave }) {
           />
           <span>%</span>
         </label>
-      </td>
-      <td className="earnings-cell">
+      </td> */}
+      {/* <td className="earnings-cell">
         <b>{formatEarnings(todayEarnings)}</b>
         <small>Today</small>
       </td>
@@ -105,7 +114,7 @@ export function DoctorRow({ doctor, reports, onSave }) {
       <td className="earnings-cell">
         <b>{formatEarnings(monthlyEarnings)}</b>
         <small>This month</small>
-      </td>
+      </td> */}
       <td>
         <button
           type="button"
@@ -173,7 +182,7 @@ export default function Doctors({
               placeholder="10-digit mobile number"
             />
           </label>
-          <label>
+          {/* <label>
             Referral percentage
             <input
               name="referralPercentage"
@@ -184,7 +193,7 @@ export default function Doctors({
               defaultValue="0"
             />
             <small>0–100% of the agreed referral share</small>
-          </label>
+          </label> */}
           <label className="wide">
             Clinic address
             <input
@@ -216,10 +225,10 @@ export default function Doctors({
                 <th>Specialty</th>
                 <th>Mobile</th>
                 <th>Clinic address</th>
-                <th>Referral percentage</th>
-                <th>Today</th>
+                {/* <th>Referral percentage</th> */}
+                {/* <th>Today</th>
                 <th>This week</th>
-                <th>This month</th>
+                <th>This month</th> */}
                 <th aria-label="Save doctor" />
               </tr>
             </thead>

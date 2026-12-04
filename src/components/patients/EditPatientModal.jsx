@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { SAMPLE_TYPES } from '../../constants';
 import { genderForTitle, patientName } from '../../utils/helpers';
 import { LuSquarePen } from 'react-icons/lu';
 import './EditPatientModal.css';
 
 export default function EditPatientModal({ patient, isOpen, onClose }) {
-  const { data, updatePatient } = useApp();
+  const { data, metadata, updatePatient } = useApp();
+  const sampleTypes = Array.from(
+    new Set([...(metadata?.sampleTypes || []), ...(patient?.sampleType ? [patient.sampleType] : [])])
+  );
 
   const [formData, setFormData] = useState({
     title: '',
@@ -305,7 +307,7 @@ export default function EditPatientModal({ patient, isOpen, onClose }) {
                 value={formData.sampleType}
                 onChange={handleChange}
               >
-                {SAMPLE_TYPES.map((type) => (
+                {sampleTypes.map((type) => (
                   <option key={type} value={type}>
                     {type}
                   </option>

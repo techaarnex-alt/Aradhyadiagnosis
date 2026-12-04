@@ -1,14 +1,41 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { api } from '../../api';
+import { normalizeReportItems } from '../../utils/reportRows';
 import { patientName } from '../../utils/helpers';
 import ReportList from '../reports/ReportList';
 import ResultForm from './ResultForm';
 import './ResultEntry.css';
 
 export default function ResultEntry() {
-  const { data, finalise } = useApp();
+  const { data, setData, finalise } = useApp();
   const [search, setSearch] = useState('');
   const [selectedReportId, setSelectedReportId] = useState(null);
+
+  const handleOpenPendingReport = async (report) => {
+    setSelectedReportId(report.id);
+    const backendId = report.backendId || report.id;
+    if (!backendId) return;
+    try {
+      const fresh = await api.getReport(backendId);
+      if (fresh) {
+        setData((current) => ({
+          ...current,
+          reports: current.reports.map((r) =>
+            r.id === report.id || r.backendId === fresh._id
+              ? {
+                  ...r,
+                  version: fresh.version,
+                  status: fresh.status,
+                  bookedServices: fresh.bookedServices ?? r.bookedServices,
+                  tests: fresh.items ? normalizeReportItems(fresh.items, r.tests) : r.tests,
+                }
+              : r
+          ),
+        }));
+      }
+    } catch {}
+  };
 
   const patientsById = new Map(data.patients.map((patient) => [patient.id, patient]));
   const pendingReports = data.reports
@@ -61,7 +88,7 @@ export default function ResultEntry() {
           <ReportList
             reports={visibleReports.map(({ report }) => report)}
             patients={data.patients}
-            onResults={(report) => setSelectedReportId(report.id)}
+            onResults={handleOpenPendingReport}
             emptyMessage={pendingReports.length ? 'No pending reports match your search.' : 'No reports waiting for results.'}
           />
         </section>

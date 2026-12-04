@@ -20,7 +20,27 @@ import Profile from './components/profile/Profile';
 import Settings from './components/settings/Settings';
 
 export default function App() {
-  const { loggedIn, view, sidebarCollapsed } = useApp();
+  const { authChecked, loggedIn, view, sidebarCollapsed } = useApp();
+
+  if (!authChecked) {
+    return (
+      <>
+        <Toast />
+        <div
+          style={{
+            minHeight: '100vh',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#475569',
+            fontWeight: 500,
+          }}
+        >
+          Loading laboratory workspace...
+        </div>
+      </>
+    );
+  }
 
   if (!loggedIn) {
     return (

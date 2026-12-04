@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
 import { useApp } from '../../context/AppContext';
-import { SAMPLE_TYPES } from '../../constants';
+import { api } from '../../api';
 import { date, genderForTitle } from '../../utils/helpers';
 import PatientList from './PatientList';
 import EditPatientModal from './EditPatientModal';
@@ -77,6 +77,7 @@ const OPTIONAL_FIELDS = [
 export default function Patients() {
   const {
     data,
+    metadata,
     setView,
     setPatientRecordId,
     setNewReportPatientId,
@@ -92,8 +93,10 @@ export default function Patients() {
     setBookingFee,
   } = useApp();
 
+  const sampleTypes = metadata?.sampleTypes || [];
   const [editingPatient, setEditingPatient] = useState(null);
   const [isMobileFocused, setIsMobileFocused] = useState(false);
+  const [serverMatches, setServerMatches] = useState([]);
 
   const [activeFields, setActiveFields] = useState([]);
 
@@ -140,20 +143,58 @@ export default function Patients() {
   const digitsOnly = watchedMobile.replace(/\D/g, '');
   const searchStr = watchedMobile.trim().toLowerCase();
 
-  const matchingPatients =
-    digitsOnly.length >= 2 || searchStr.length >= 2
-      ? data.patients
-        .filter((p) => {
-          const pMobile = (p.mobile || '').replace(/\D/g, '');
-          const pName = (p.name || '').toLowerCase();
-          const pId = (p.id || '').toLowerCase();
-          return (
-            (digitsOnly && pMobile.includes(digitsOnly)) ||
-            pName.includes(searchStr) ||
-            pId.includes(searchStr)
+  useEffect(() => {
+    if (digitsOnly.length < 2 && searchStr.length < 2) {
+      setServerMatches([]);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      api
+        .getPatients({ search: watchedMobile.trim(), limit: 20 })
+        .then((rows) => {
+          if (!active || !Array.isArray(rows)) return;
+          setServerMatches(
+            rows.map((p) => ({
+              id: p.patientNumber || p._id,
+              backendId: p._id,
+              title: p.title || '',
+              name: p.name,
+              age: p.age,
+              ageUnit: p.ageUnit || 'Years',
+              gender: p.gender,
+              mobile: p.mobile || '',
+              reference: p.doctorId?.name || 'Self',
+            }))
           );
         })
-        .slice(0, 20)
+        .catch(() => {});
+    }, 220);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [watchedMobile, digitsOnly.length, searchStr.length]);
+
+  const matchingPatients =
+    digitsOnly.length >= 2 || searchStr.length >= 2
+      ? Array.from(
+          new Map(
+            [
+              ...serverMatches,
+              ...data.patients.filter((p) => {
+                const pMobile = (p.mobile || '').replace(/\D/g, '');
+                const pName = (p.name || '').toLowerCase();
+                const pId = (p.id || '').toLowerCase();
+                return (
+                  (digitsOnly && pMobile.includes(digitsOnly)) ||
+                  pName.includes(searchStr) ||
+                  pId.includes(searchStr)
+                );
+              }),
+            ].map((p) => [p.id, p])
+          ).values()
+        ).slice(0, 20)
       : [];
 
   const handleSelectPatient = (patient) => {
@@ -513,7 +554,7 @@ export default function Patients() {
           <label>
             <span className="field-label">Sample type</span>
             <select {...register('sampleType')}>
-              {SAMPLE_TYPES.map((type) => (
+              {sampleTypes.map((type) => (
                 <option key={type} value={type}>
                   {type}
                 </option>

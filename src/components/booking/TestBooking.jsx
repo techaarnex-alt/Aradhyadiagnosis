@@ -1,6 +1,5 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
-import { SAMPLE_TYPES } from '../../constants';
 import { date, patientName } from '../../utils/helpers';
 import CategoryInvestigationPicker from './CategoryInvestigationPicker';
 import './TestBooking.css';
@@ -8,12 +7,15 @@ import './TestBooking.css';
 export default function TestBooking() {
   const {
     data,
+    metadata,
     newReportPatientId,
     newReportDoctorId,
     setNewReportDoctorId,
     createReport,
     catalogue,
     testGroups,
+    bookingTests,
+    testBookingLoading,
     bookingPickerKey,
     setBookingFee,
     setView,
@@ -22,6 +24,13 @@ export default function TestBooking() {
   const selectedBookingPatient =
     data.patients.find((p) => p.id === newReportPatientId) ||
     (data.patients.length ? data.patients[0] : null);
+
+  const sampleOptions = Array.from(
+    new Set([
+      ...(metadata?.sampleTypes || []),
+      ...(selectedBookingPatient?.sampleType ? [selectedBookingPatient.sampleType] : []),
+    ])
+  );
 
   return (
     <div className="page-container test-booking-container">
@@ -115,10 +124,10 @@ export default function TestBooking() {
               Sample type
               <select
                 name="sampleType"
-                defaultValue={selectedBookingPatient?.sampleType || 'Blood'}
+                defaultValue={selectedBookingPatient?.sampleType || sampleOptions[0] || ''}
                 key={selectedBookingPatient?.id}
               >
-                {SAMPLE_TYPES.map((type) => (
+                {sampleOptions.map((type) => (
                   <option key={type} value={type}>
                     {type}
                   </option>
@@ -144,6 +153,8 @@ export default function TestBooking() {
             key={bookingPickerKey || `booking-picker-${selectedBookingPatient?.id || 'none'}`}
             catalogue={catalogue}
             testGroups={testGroups}
+            tests={bookingTests}
+            loadingGroups={testBookingLoading}
             onSelectionChange={(total) => setBookingFee && setBookingFee(total)}
           />
         </fieldset>

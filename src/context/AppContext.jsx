@@ -1,5 +1,3 @@
-import { normalizeReportItems } from '../utils/reportRows';
-import { createReportPdf, waitForReportPages } from '../utils/reportPdf';
 import React, {
   createContext,
   useContext,
@@ -8,33 +6,205 @@ import React, {
   useRef,
 } from 'react';
 import { api } from '../api';
-import { expandPanelRows } from '../utils/localCatalogue';
+import { EMPTY_LAB_PROFILE } from '../constants';
+import { normalizeReportItems } from '../utils/reportRows';
+import { createReportPdf, waitForReportPages } from '../utils/reportPdf';
 import { useReportReadyNotifications } from './useReportReadyNotifications';
 import {
-  STORAGE_KEY,
-  CATALOGUE_VERSION,
-  DEFAULT_USER,
-  DEFAULT_LAB_PROFILE,
-  LOCAL_AUTH,
-  TEST_GROUPS as FALLBACK_TEST_GROUPS,
-} from '../constants';
-import {
-  load,
-  normalise,
   normaliseDoctor,
-  mergeDoctors,
-  mergeCatalogue,
-  catalogueDetails,
   patientName,
   date,
   isToday,
-  makeId,
   printDocument,
 } from '../utils/helpers';
 
 export const AppContext = createContext(null);
 
+const EMPTY_DATA = {
+  patients: [],
+  reports: [],
+  doctors: [],
+  tests: [],
+};
+
+const EMPTY_METADATA = {
+  sampleTypes: [],
+  paymentMethods: [],
+  reportStatuses: [],
+  invoiceStatuses: [],
+  ageUnits: [],
+  genders: [],
+  titles: [],
+  testTypes: [],
+  roles: [],
+};
+
 const reportNotificationRoles = ['administrator', 'receptionist', 'technician', 'pathologist'];
+
+const formatIndianDate = (value) => {
+  if (!value) return date();
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return date();
+  return new Intl.DateTimeFormat('en-IN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(parsed);
+};
+
+export const mapLabProfile = (lab) => {
+  if (!lab) return EMPTY_LAB_PROFILE;
+  return {
+    id: lab._id || lab.id || '',
+    code: lab.code || '',
+    name: lab.name || '',
+    tagline: lab.tagline || '',
+    address: lab.address || '',
+    phones: Array.isArray(lab.phones) ? lab.phones : [],
+    email: lab.email || '',
+    certificateNumber: lab.medicalCertificate || lab.certificateNumber || '',
+    medicalCertificate: lab.medicalCertificate || lab.certificateNumber || '',
+    registrationDetails: lab.registrationDetails || '',
+    registrationAuthority: lab.registrationDetails || lab.registrationAuthority || '',
+    services: Array.isArray(lab.services) ? lab.services : [],
+    signatory: {
+      name: lab.signatory?.name || '',
+      degrees: lab.signatory?.degrees || '',
+      designation: lab.signatory?.designation || '',
+    },
+    authorisedSignatory: lab.authorisedSignatory || '',
+    technicians: Array.isArray(lab.technicians) ? lab.technicians : [],
+    letterheadAssetUrl: lab.letterheadAssetUrl || '',
+    watermarkAssetUrl: lab.watermarkAssetUrl || '',
+  };
+};
+
+const mapTestGroup = (g, idx) => ({
+  id: (g.name || `group-${idx + 1}`).toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+  backendId: g._id,
+  name: g.name,
+  order: g.order !== undefined ? g.order : idx + 1,
+  description: g.description,
+  category: g.category,
+  catalogTests: Array.isArray(g.tests) ? g.tests : [],
+  recordType: g.recordType || 'catalog_category',
+  tests:
+    Array.isArray(g.tests) && g.tests.length
+      ? g.tests
+      : g.testNames && g.testNames.length
+      ? g.testNames
+      : Array.isArray(g.testIds)
+      ? g.testIds.map((t) => (typeof t === 'object' && t ? t.name : t))
+      : [],
+  testObjects: Array.isArray(g.testIds) ? g.testIds : [],
+  panels: Array.isArray(g.panels) ? g.panels : [],
+  rawGroup: g,
+});
+
+const mapBackendPatient = (p) => ({
+  id: p.patientNumber || p._id,
+  backendId: p._id,
+  patientNumber: p.patientNumber || '',
+  title: p.title || '',
+  name: p.name,
+  age: p.age,
+  ageUnit: p.ageUnit || 'Years',
+  gender: p.gender,
+  mobile: p.mobile || '',
+  email: p.email || '',
+  aadhaar: p.aadhaar || '',
+  patientHistory: p.patientHistory || '',
+  onlineReportRequested: Boolean(p.onlineReportRequested),
+  doctorId: p.doctorId?._id || p.doctorId || '',
+  reference: p.doctorId?.name || 'Self',
+  address: p.address || '',
+  sampleType: p.sampleType || 'Blood',
+  registeredOn: p.registeredOn || formatIndianDate(p.createdAt),
+  collectedOn: p.collectedOn || '',
+  createdAt: p.createdAt,
+});
+
+const mapBackendReport = (r) => {
+  const reportFee = Number(r.fee || 0);
+  const reportDiscount = Number(r.discount || 0);
+  const reportPaid = Number(r.paid || 0);
+  const reportDue = Math.max(0, reportFee - reportDiscount - reportPaid);
+
+  return {
+    id: r._id,
+    backendId: r._id,
+    number: r.reportNumber,
+    patientId: r.patientSnapshot?.patientNumber || r.patientId?._id || r.patientId,
+    patientBackendId: r.patientId?._id || (typeof r.patientId === 'string' ? r.patientId : ''),
+    patientSnapshot: r.patientSnapshot,
+    status: r.status,
+    createdOn: formatIndianDate(r.createdAt),
+    registeredOn: r.registeredOn || formatIndianDate(r.createdAt),
+    collectedOn: r.collectedOn || '',
+    createdAt: r.createdAt,
+    reportedOn: r.reportedOn || '',
+    finalisedAt: r.finalisedAt || null,
+    sampleType: r.sampleType || r.patientSnapshot?.sampleType || 'Blood',
+    fee: reportFee,
+    discount: reportDiscount,
+    paid: reportPaid,
+    paymentMethod: r.paymentMethod || 'Cash',
+    paidOn: r.paidOn || '',
+    isCollected: Boolean(r.invoice?.status === 'Paid' || (reportPaid > 0 && reportDue === 0)),
+    doctorId: r.doctorId || '',
+    doctorSnapshot: r.doctorSnapshot || null,
+    doctorPercentage: r.doctorSnapshot?.referralPercentage || 0,
+    testGroups: r.testGroupNames || [],
+    version: r.version,
+    bookedServices: r.bookedServices || [],
+    invoice: r.invoice || null,
+    hasCustomItemOrder: Boolean(r.hasCustomItemOrder),
+    tests: normalizeReportItems(r.items || []),
+  };
+};
+
+const mergeCatalogueItems = (fetchedTests = [], fetchedGroups = []) => {
+  const byName = new Map();
+
+  for (const t of Array.isArray(fetchedTests) ? fetchedTests : []) {
+    const key = String(t.name || t.investigation || '').trim().toLowerCase();
+    if (!key) continue;
+    byName.set(key, {
+      id: t._id,
+      backendId: t._id,
+      code: t.code || t.testCode || '',
+      name: t.name || t.investigation,
+      investigation: t.investigation || t.name,
+      category: t.category || 'General',
+      unit: t.unit || '',
+      range: t.referenceRange || t.range || '',
+      rate: t.rate !== undefined ? Number(t.rate) : Number(t.pricing?.mrp || t.pricing?.net || 0),
+      alertable: t.alertable !== false,
+      method: t.method || '',
+      sampleInstructions: t.sampleInstructions || '',
+    });
+  }
+
+  for (const g of Array.isArray(fetchedGroups) ? fetchedGroups : []) {
+    for (const t of Array.isArray(g.testIds) ? g.testIds : []) {
+      if (!t || typeof t !== 'object') continue;
+      const key = String(t.name || '').trim().toLowerCase();
+      if (!key || byName.has(key)) continue;
+      byName.set(key, {
+        id: t._id,
+        backendId: t._id,
+        name: t.name,
+        category: t.category || g.category || g.name || 'General',
+        unit: t.unit || '',
+        range: t.referenceRange || '',
+        rate: Number(t.rate || 0),
+        alertable: t.alertable !== false,
+      });
+    }
+  }
+
+  return Array.from(byName.values());
+};
 
 const fetchDraftReports = async () => {
   const reports = [];
@@ -45,6 +215,23 @@ const fetchDraftReports = async () => {
     if (rows.length < limit) return reports;
   }
 };
+
+const SCREEN_RESOURCES = {
+  dashboard: ['stats', 'reports', 'patients'],
+  patients: ['patients', 'doctors'],
+  patientrecord: ['patients', 'doctors'],
+  newreport: ['patients', 'doctors', 'catalogue'],
+  results: ['patients', 'reports', 'drafts'],
+  billing: ['patients', 'reports'],
+  reports: ['patients', 'reports'],
+  doctors: ['doctors', 'reports'],
+  business: ['summary'],
+  profile: ['lab'],
+  preview: ['lab'],
+  invoice: ['lab'],
+};
+
+const RESOURCE_FRESHNESS_MS = 30_000;
 
 export function AppProvider({ children }) {
   const getInitialView = () => {
@@ -64,7 +251,7 @@ export function AppProvider({ children }) {
     return 'dashboard';
   };
 
-  const [data, setData] = useState(load);
+  const [data, setData] = useState(EMPTY_DATA);
   const [view, setView] = useState(getInitialView);
   const [selectedId, setSelectedId] = useState(null);
   const [invoiceId, setInvoiceId] = useState(null);
@@ -73,9 +260,6 @@ export function AppProvider({ children }) {
   const [newReportDoctorId, setNewReportDoctorId] = useState('');
   const [bookingFee, setBookingFee] = useState(0);
   const [testBookingLoading, setTestBookingLoading] = useState(false);
-  const [testBookingApiInfo, setTestBookingApiInfo] = useState(null);
-  const [testBookingRawJson, setTestBookingRawJson] = useState(null);
-  const [showApiResponse, setShowApiResponse] = useState(false);
   const [bookingPickerKey, setBookingPickerKey] = useState(0);
   const [registrationGender, setRegistrationGender] = useState('');
   const [reportPrintMode, setReportPrintMode] = useState(null);
@@ -86,7 +270,7 @@ export function AppProvider({ children }) {
   const registrationRef = useRef(null);
   const [notice, setNotice] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [authMode, setAuthMode] = useState('login'); // 'login' | 'forgot' | 'reset'
+  const [authMode, setAuthMode] = useState('login');
   const [forgotIdentifier, setForgotIdentifier] = useState('');
   const [maskedEmail, setMaskedEmail] = useState('');
   const [resetOtp, setResetOtp] = useState('');
@@ -97,61 +281,74 @@ export function AppProvider({ children }) {
   const [authNotice, setAuthNotice] = useState('');
   const [authNoticeType, setAuthNoticeType] = useState('error');
   const [loginError, setLoginError] = useState('');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem('aradhya-diagnostic-sidebar-collapsed') === 'true';
-    } catch {
-      return false;
-    }
-  });
-
-  const toggleSidebar = () => {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('aradhya-diagnostic-sidebar-collapsed', String(next));
-      } catch {}
-      return next;
-    });
-  };
-
-  const [loggedIn, setLoggedIn] = useState(
-    () =>
-      localStorage.getItem('aradhya-diagnostic-session') === 'active' ||
-      sessionStorage.getItem('aradhya-diagnostic-session') === 'active'
-  );
-  const [currentUser, setCurrentUser] = useState(() => {
-    try {
-      const saved =
-        localStorage.getItem('aradhya-diagnostic-user') ||
-        sessionStorage.getItem('aradhya-diagnostic-user');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        return {
-          ...DEFAULT_USER,
-          ...parsed,
-          laboratory: {
-            ...DEFAULT_USER.laboratory,
-            ...(parsed.laboratory || {}),
-          },
-        };
-      }
-    } catch {}
-    return DEFAULT_USER;
-  });
-  const canViewReportNotifications = loggedIn && reportNotificationRoles.includes(currentUser.role);
-  const reportReady = useReportReadyNotifications(
-    canViewReportNotifications,
-    currentUser._id || currentUser.id
-  );
-  const [labProfile, setLabProfile] = useState(DEFAULT_LAB_PROFILE);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [labProfile, setLabProfile] = useState(EMPTY_LAB_PROFILE);
+  const [metadata, setMetadata] = useState(EMPTY_METADATA);
+  const [dashboardStats, setDashboardStats] = useState({ metrics: null, recentReports: [] });
+  const [billingSummary, setBillingSummary] = useState(null);
   const [testGroups, setTestGroups] = useState([]);
 
-  // Ensure no test groups are read/stored in localStorage
+  const [bookingTests, setBookingTests] = useState([]);
+  const screenRequests = useRef(new Map());
+  const sessionRequest = useRef(null);
+
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => !prev);
+  };
+
+  const canViewReportNotifications = Boolean(
+    loggedIn && currentUser?.role && reportNotificationRoles.includes(currentUser.role)
+  );
+  const reportReady = useReportReadyNotifications(
+    canViewReportNotifications && view === 'dashboard',
+    currentUser?._id || currentUser?.id
+  );
+
+  // Restore session via HttpOnly cookie + load public lab profile & metadata on initial mount
   useEffect(() => {
-    try {
-      localStorage.removeItem('aradhya-diagnostic-test-groups');
-    } catch {}
+    let active = true;
+    const bootstrap = async () => {
+      try {
+        sessionRequest.current ??= Promise.allSettled([
+          api.getLaboratory(),
+          api.getMetadata(),
+          api.getMe(),
+        ]);
+        const [labRes, metaRes, meRes] = await sessionRequest.current;
+        if (active) sessionRequest.current = null;
+
+        if (!active) return;
+
+        if (labRes.status === 'fulfilled' && labRes.value) {
+          setLabProfile(mapLabProfile(labRes.value));
+        }
+
+        if (metaRes.status === 'fulfilled' && metaRes.value) {
+          setMetadata({ ...EMPTY_METADATA, ...metaRes.value });
+        }
+
+        if (meRes.status === 'fulfilled' && meRes.value) {
+          const fetchedMe = meRes.value;
+          setCurrentUser(fetchedMe);
+          if (fetchedMe.laboratory) {
+            setLabProfile(mapLabProfile(fetchedMe.laboratory));
+          }
+          setLoggedIn(true);
+        } else {
+          setCurrentUser(null);
+          setLoggedIn(false);
+        }
+      } finally {
+        if (active) setAuthChecked(true);
+      }
+    };
+    bootstrap();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -187,7 +384,9 @@ export function AppProvider({ children }) {
 
   useEffect(() => {
     if (newReportPatientId) {
-      const patient = data.patients.find((p) => p.id === newReportPatientId);
+      const patient = data.patients.find(
+        (p) => p.id === newReportPatientId || p.backendId === newReportPatientId
+      );
       if (patient) {
         setNewReportDoctorId(patient.doctorId || '');
       }
@@ -196,490 +395,181 @@ export function AppProvider({ children }) {
     }
   }, [newReportPatientId, data.patients]);
 
-  const loadTestBookingData = async () => {
-    try {
-      setTestBookingLoading(true);
-      const token = sessionStorage.getItem('aradhya-diagnostic-token');
-      const authHeaders = {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      };
-
-      const [groupRes, doctorsData, testsData] = await Promise.all([
-        fetch('/api/v1/test-groups', { headers: authHeaders })
-          .then((r) => r.json())
-          .catch(() => null),
-        api.getDoctors().catch(() => null),
-        api.getTests().catch(() => null),
-      ]);
-
-      const fetchedGroups = groupRes?.data || [];
-      if (groupRes) {
-        setTestBookingRawJson(groupRes);
-        setTestBookingApiInfo({
-          status: 'success',
-          count: Array.isArray(fetchedGroups) ? fetchedGroups.length : 0,
-          message: groupRes.message || 'Test groups retrieved successfully',
-        });
-      }
-
-      if (Array.isArray(fetchedGroups) && fetchedGroups.length) {
-        const processedGroups = fetchedGroups.map((g, idx) => ({
-          id: g.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-          backendId: g._id,
-          name: g.name,
-          order: g.order !== undefined ? g.order : idx + 1,
-          description: g.description,
-          category: g.category,
-          catalogTests: Array.isArray(g.tests) ? g.tests : [],
-          recordType: g.recordType || 'catalog_category',
-          tests:
-            Array.isArray(g.tests) && g.tests.length
-              ? g.tests
-              : g.testNames && g.testNames.length
-              ? g.testNames
-              : Array.isArray(g.testIds)
-              ? g.testIds.map((t) => (typeof t === 'object' && t ? t.name : t))
-              : (g.tests || []).map((t) => (typeof t === 'object' && t ? t.name : t)),
-          testObjects: Array.isArray(g.testIds) ? g.testIds : [],
-          panels: Array.isArray(g.panels) ? g.panels : [],
-          rawGroup: g,
-        }));
-        setTestGroups(processedGroups);
-
-        const extractedTests = fetchedGroups.flatMap((g) =>
-          (Array.isArray(g.testIds) ? g.testIds : []).map((t) => ({
-            id: t._id,
-            backendId: t._id,
-            name: t.name,
-            category: t.category || g.category,
-            unit: t.unit || '',
-            range: t.referenceRange || '',
-            rate: t.rate || 0,
-            alertable: t.alertable !== false,
-          }))
-        );
-
-        setData((current) => {
-          const next = { ...current };
-          let changed = false;
-          if (
-            extractedTests.length ||
-            (Array.isArray(testsData) && testsData.length)
-          ) {
-            const allNewTests = [
-              ...(Array.isArray(testsData)
-                ? testsData.map((t) => ({
-                    id: t._id,
-                    backendId: t._id,
-                    name: t.name,
-                    category: t.category,
-                    unit: t.unit || '',
-                    range: t.referenceRange || '',
-                    rate: t.rate || 0,
-                    alertable: t.alertable !== false,
-                  }))
-                : []),
-              ...extractedTests,
-            ];
-            next.tests = mergeCatalogue(allNewTests);
-            changed = true;
-          }
-          if (Array.isArray(doctorsData) && doctorsData.length) {
-            next.doctors = mergeDoctors(
-              doctorsData.map((d) => ({
-                id: d._id,
-                backendId: d._id,
-                doctorCode: d.doctorCode,
-                name: d.name,
-                specialty: d.specialty || '',
-                mobile: d.mobile || '',
-                address: d.address || '',
-                referralPercentage: d.referralPercentage || 0,
-              }))
-            );
-            changed = true;
-          }
-          if (changed) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-          }
-          return next;
-        });
-      }
-    } catch (err) {
-      console.warn('Backend loadTestBookingData error:', err);
-    } finally {
-      setTestBookingLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (view === 'newreport') {
-      loadTestBookingData();
-    }
-  }, [view]);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => {
-      setNotice('');
-    }, 6000);
-    return () => clearTimeout(timer);
-  }, [notice]);
-
   const save = (next) => {
-    const updated = normalise(typeof next === 'function' ? next(data) : next);
-    setData(updated);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    setData(next);
   };
 
-  const syncWithBackend = async () => {
-    try {
-      const [
-        fetchedPatients,
-        recentReports,
-        draftReports,
-        fetchedDoctors,
-        fetchedTests,
-        fetchedGroups,
-        fetchedLab,
-        fetchedMe,
-      ] = await Promise.all([
-        api.getPatients({ limit: 100 }).catch(() => null),
-        api.getReports({ limit: 100 }).catch(() => null),
-        view === 'results' ? fetchDraftReports().catch(() => null) : null,
-        api.getDoctors().catch(() => null),
-        api.getTests().catch(() => null),
-        api.getTestGroups().catch(() => null),
-        api.getLaboratory().catch(() => null),
-        api.getMe().catch(() => null),
-      ]);
-      const fetchedReports = draftReports
-        ? [...new Map([...draftReports, ...(recentReports || [])].map((report) => [report._id, report])).values()]
-        : recentReports;
+  const loadResource = (key, fetchData, applyData, force = false) => {
+    const requests = screenRequests.current;
+    const cached = requests.get(key);
+    if (cached?.promise) return cached.promise;
+    if (!force && cached && Date.now() - cached.loadedAt < RESOURCE_FRESHNESS_MS) {
+      return Promise.resolve();
+    }
 
-      if (fetchedMe) {
-        setCurrentUser((prev) => ({
-          ...prev,
-          ...fetchedMe,
-          laboratory: {
-            ...prev.laboratory,
-            ...(fetchedMe.laboratory || {}),
-          },
-        }));
-        try {
-          sessionStorage.setItem('aradhya-diagnostic-user', JSON.stringify(fetchedMe));
-        } catch {}
-      }
-
-      if (fetchedLab) {
-        setLabProfile({
-          name: fetchedLab.name || DEFAULT_LAB_PROFILE.name,
-          tagline: fetchedLab.tagline || DEFAULT_LAB_PROFILE.tagline,
-          address: fetchedLab.address || DEFAULT_LAB_PROFILE.address,
-          phones:
-            fetchedLab.phones && fetchedLab.phones.length
-              ? fetchedLab.phones
-              : DEFAULT_LAB_PROFILE.phones,
-          email: fetchedLab.email || DEFAULT_LAB_PROFILE.email,
-          certificateNumber:
-            fetchedLab.medicalCertificate ||
-            DEFAULT_LAB_PROFILE.certificateNumber,
-          registrationAuthority:
-            fetchedLab.registrationDetails ||
-            DEFAULT_LAB_PROFILE.registrationAuthority,
-          services: fetchedLab.services || DEFAULT_LAB_PROFILE.services,
-          signatory: fetchedLab.signatory || DEFAULT_LAB_PROFILE.signatory,
-          authorisedSignatory:
-            fetchedLab.authorisedSignatory ||
-            DEFAULT_LAB_PROFILE.authorisedSignatory,
-          technicians:
-            Array.isArray(fetchedLab.technicians) && fetchedLab.technicians.length
-              ? fetchedLab.technicians
-              : DEFAULT_LAB_PROFILE.technicians,
-        });
-      }
-
-      if (Array.isArray(fetchedGroups) && fetchedGroups.length) {
-        const processedGroups = fetchedGroups.map((g, idx) => ({
-          id: g.name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-          backendId: g._id,
-          name: g.name,
-          order: g.order !== undefined ? g.order : idx + 1,
-          description: g.description,
-          category: g.category,
-          catalogTests: Array.isArray(g.tests) ? g.tests : [],
-          recordType: g.recordType || 'catalog_category',
-          tests:
-            Array.isArray(g.tests) && g.tests.length
-              ? g.tests
-              : g.testNames && g.testNames.length
-              ? g.testNames
-              : Array.isArray(g.testIds)
-              ? g.testIds.map((t) => (typeof t === 'object' && t ? t.name : t))
-              : (g.tests || []).map((t) => (typeof t === 'object' && t ? t.name : t)),
-          testObjects: Array.isArray(g.testIds) ? g.testIds : [],
-          panels: Array.isArray(g.panels) ? g.panels : [],
-          rawGroup: g,
-        }));
-        setTestGroups(processedGroups);
-      }
-
-      setData((current) => {
-        let changed = false;
-        const next = { ...current };
-
-        if (Array.isArray(fetchedPatients) && fetchedPatients.length) {
-          next.patients = fetchedPatients.map((p) => ({
-            id: p.patientNumber || p._id,
-            backendId: p._id,
-            title: p.title || '',
-            name: p.name,
-            age: p.age,
-            ageUnit: p.ageUnit || 'Years',
-            gender: p.gender,
-            mobile: p.mobile || '',
-            email: p.email || '',
-            aadhaar: p.aadhaar || '',
-            patientHistory: p.patientHistory || '',
-            onlineReportRequested: Boolean(p.onlineReportRequested),
-            doctorId: p.doctorId?._id || p.doctorId || '',
-            reference: p.doctorNameSnapshot || p.doctorId?.name || 'Self',
-            address: p.address || '',
-            sampleType: p.sampleType || 'Blood',
-            registeredOn:
-              p.registeredOn ||
-              (p.createdAt
-                ? new Intl.DateTimeFormat('en-IN', {
-                    day: '2-digit',
-                    month: '2-digit',
-                    year: 'numeric',
-                  }).format(new Date(p.createdAt))
-                : date()),
-            collectedOn: p.collectedOn || '',
-            createdAt: p.createdAt,
-          }));
-          changed = true;
-        }
-
-        if (Array.isArray(fetchedReports)) {
-          next.reports = fetchedReports.map((r) => {
-            const existingLocal = (current.reports || []).find(
-              (lr) =>
-                lr.id === r._id ||
-                lr.backendId === r._id ||
-                lr.number === r.reportNumber
-            );
-            const reportFee = Number(
-              r.fee !== undefined ? r.fee : existingLocal?.fee || 0
-            );
-            const reportDiscount = Number(
-              r.discount !== undefined
-                ? r.discount
-                : existingLocal?.discount || 0
-            );
-            const reportPaid = Number(
-              r.paid !== undefined ? r.paid : existingLocal?.paid || 0
-            );
-            const reportDue = Math.max(
-              0,
-              reportFee - reportDiscount - reportPaid
-            );
-            return {
-              id: r._id,
-              backendId: r._id,
-              number: r.reportNumber,
-              patientId:
-                r.patientSnapshot?.patientNumber ||
-                r.patientId?._id ||
-                r.patientId,
-              patientSnapshot: r.patientSnapshot,
-              status: r.status,
-              createdOn: new Intl.DateTimeFormat('en-IN', {
-                day: '2-digit',
-                month: '2-digit',
-                year: 'numeric',
-              }).format(new Date(r.createdAt)),
-              registeredOn:
-                r.registeredOn ||
-                (r.createdAt
-                  ? new Intl.DateTimeFormat('en-IN', {
-                      day: '2-digit',
-                      month: '2-digit',
-                      year: 'numeric',
-                    }).format(new Date(r.createdAt))
-                  : date()),
-              createdAt: r.createdAt,
-              reportedOn: r.reportedOn || existingLocal?.reportedOn || '',
-              fee: reportFee,
-              discount: reportDiscount,
-              paid: reportPaid,
-              paymentMethod:
-                r.paymentMethod || existingLocal?.paymentMethod || 'Cash',
-              paidOn: r.paidOn || existingLocal?.paidOn || '',
-              isCollected: Boolean(
-                r.isCollected ||
-                  existingLocal?.isCollected ||
-                  (reportPaid > 0 && reportDue === 0)
-              ),
-              doctorId: r.doctorId || '',
-              doctorPercentage: r.doctorSnapshot?.referralPercentage || 0,
-              testGroups: r.testGroupNames || [],
-              version: r.version,
-              bookedServices: r.bookedServices || [],
-              invoice: r.invoice || null,
-              hasCustomItemOrder: Boolean(r.hasCustomItemOrder),
-              tests: normalizeReportItems(r.items || []),
-            };
-          });
-          changed = true;
-        }
-
-        if (Array.isArray(fetchedDoctors) && fetchedDoctors.length) {
-          next.doctors = mergeDoctors(
-            fetchedDoctors.map((d) => ({
-              id: d._id,
-              backendId: d._id,
-              doctorCode: d.doctorCode,
-              name: d.name,
-              specialty: d.specialty || '',
-              mobile: d.mobile || '',
-              address: d.address || '',
-              referralPercentage: d.referralPercentage || 0,
-            }))
-          );
-          changed = true;
-        }
-
-        const groupTests = (
-          Array.isArray(fetchedGroups) ? fetchedGroups : []
-        ).flatMap((g) =>
-          (Array.isArray(g.testIds) ? g.testIds : []).map((t) => ({
-            id: t._id,
-            backendId: t._id,
-            name: t.name,
-            category: t.category || g.category,
-            unit: t.unit || '',
-            range: t.referenceRange || '',
-            rate: t.rate || 0,
-            alertable: t.alertable !== false,
-          }))
-        );
-
-        if (
-          groupTests.length ||
-          (Array.isArray(fetchedTests) && fetchedTests.length)
-        ) {
-          next.tests = mergeCatalogue([
-            ...(Array.isArray(fetchedTests)
-              ? fetchedTests.map((t) => ({
-                  id: t._id,
-                  backendId: t._id,
-                  code: t.code || t.testCode || '',
-                  name: t.name || t.investigation,
-                  investigation: t.investigation || t.name,
-                  category: t.category || 'General',
-                  unit: t.unit || '',
-                  range: t.referenceRange || t.range || '',
-                  rate: t.rate !== undefined ? Number(t.rate) : Number(t.pricing?.mrp || t.pricing?.net || 0),
-                  alertable: t.alertable !== false,
-                  method: t.method || '',
-                  sampleInstructions: t.sampleInstructions || '',
-                }))
-              : []),
-            ...groupTests,
-          ]);
-          changed = true;
-        }
-
-        if (changed) {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        }
-        return next;
+    const entry = { promise: null, loadedAt: 0 };
+    requests.set(key, entry);
+    const isCurrent = () => screenRequests.current === requests && requests.get(key) === entry;
+    entry.promise = Promise.resolve()
+      .then(() => isCurrent() && fetchData(isCurrent))
+      .then((result) => {
+        if (!isCurrent()) return;
+        applyData(result);
+        entry.loadedAt = Date.now();
+      })
+      .catch((error) => {
+        if (!isCurrent()) return;
+        requests.delete(key);
+        console.warn('Unable to load ' + key + ':', error);
+      })
+      .finally(() => {
+        entry.promise = null;
       });
-    } catch {
-      // Backend sync optional fallback
-    }
+    return entry.promise;
+  };
+
+  const updateList = (key, rows) => setData((current) => ({ ...current, [key]: rows }));
+
+  const loadReports = (force = false) => loadResource(
+    'reports',
+    () => api.getReports({ limit: 100 }),
+    (rows) => {
+      updateList('reports', rows.map(mapBackendReport));
+      screenRequests.current.delete('drafts');
+    },
+    force
+  );
+
+  const loadScreen = () => {
+    const requests = screenRequests.current;
+    const loaders = {
+      patients: () => loadResource('patients', () => api.getPatients({ limit: 100 }),
+        (rows) => updateList('patients', rows.map(mapBackendPatient))),
+      doctors: () => loadResource('doctors', () => api.getDoctors({ limit: 100 }),
+        (rows) => updateList('doctors', rows.map(normaliseDoctor))),
+      reports: loadReports,
+      drafts: async () => {
+        await loadReports();
+        if (screenRequests.current !== requests) return;
+        await loadResource('drafts', fetchDraftReports, (rows) => {
+          const drafts = rows.map(mapBackendReport);
+          const draftIds = new Set(drafts.map((report) => report.id));
+          setData((current) => ({
+            ...current,
+            reports: [
+              ...current.reports.filter((report) => report.status !== 'Draft' && !draftIds.has(report.id)),
+              ...drafts,
+            ],
+          }));
+        });
+      },
+      catalogue: () => loadResource('catalogue', async (isCurrent) => {
+        setTestBookingLoading(true);
+        try {
+          return await Promise.all([api.getTests({ limit: 1500 }), api.getTestGroups()]);
+        } finally {
+          if (isCurrent()) setTestBookingLoading(false);
+        }
+      }, ([tests, groups]) => {
+        setBookingTests(tests);
+        setTestGroups(groups.map(mapTestGroup));
+        updateList('tests', mergeCatalogueItems(tests, groups));
+      }),
+      lab: () => loadResource('lab', () => api.getLaboratory(), (lab) => setLabProfile(mapLabProfile(lab))),
+      stats: () => loadResource('stats', () => api.getDashboardStats(), setDashboardStats),
+      summary: () => loadResource('summary', () => api.getBillingSummary(), setBillingSummary),
+    };
+
+    return Promise.all((SCREEN_RESOURCES[view] || []).map((key) => loaders[key]()));
+  };
+
+  const syncWithBackend = () => loadReports(true);
+
+  const invalidateMetrics = () => {
+    screenRequests.current.delete('stats');
+    screenRequests.current.delete('summary');
   };
 
   useEffect(() => {
-    if (loggedIn) {
-      syncWithBackend();
-    }
-  }, [loggedIn]);
-
-  useEffect(() => {
-    if (
-      loggedIn &&
-      [
-        'dashboard',
-        'patients',
-        'newreport',
-        'tests',
-        'doctors',
-        'reports',
-        'results',
-        'billing',
-      ].includes(view)
-    ) {
-      syncWithBackend();
-    }
+    if (loggedIn) loadScreen();
   }, [view, loggedIn]);
 
-  useEffect(() => {
-    const syncStorage = (event) => {
-      if (event.key !== STORAGE_KEY || !event.newValue) return;
-      try {
-        setData(normalise(JSON.parse(event.newValue)));
-      } catch {}
-    };
-    window.addEventListener('storage', syncStorage);
-    return () => window.removeEventListener('storage', syncStorage);
-  }, []);
+  // Helper: resolve patient from state or snapshot
+  const resolvePatientForReport = (report) => {
+    if (!report) return null;
+    const match = data.patients.find(
+      (patient) =>
+        patient.id === report.patientId ||
+        patient.backendId === report.patientBackendId ||
+        patient.backendId === report.patientId
+    );
+    if (match) return match;
+    if (report.patientSnapshot) {
+      return {
+        id: report.patientSnapshot.patientNumber || report.patientId,
+        backendId: report.patientBackendId || '',
+        patientNumber: report.patientSnapshot.patientNumber || '',
+        title: report.patientSnapshot.title || '',
+        name: report.patientSnapshot.name || '',
+        age: report.patientSnapshot.age || '',
+        ageUnit: report.patientSnapshot.ageUnit || 'Years',
+        gender: report.patientSnapshot.gender || '',
+        mobile: report.patientSnapshot.mobile || '',
+        address: report.patientSnapshot.address || '',
+        sampleType: report.patientSnapshot.sampleType || report.sampleType || '',
+        registeredOn: report.registeredOn || '',
+      };
+    }
+    return null;
+  };
 
-  // Computed state
-  const selected = data.reports.find((report) => report.id === selectedId);
-  const selectedPatient =
-    selected &&
-    data.patients.find((patient) => patient.id === selected.patientId);
-  const invoiceReport = data.reports.find((report) => report.id === invoiceId);
-  const invoicePatient =
-    invoiceReport &&
-    data.patients.find((patient) => patient.id === invoiceReport.patientId);
-  const recordPatient = data.patients.find(
-    (patient) => patient.id === patientRecordId
-  );
-  const finalReports = data.reports.filter(
-    (report) => report.status === 'Final'
-  );
-  const totalPatients = data.patients.length;
-  const todayPatients = data.patients.filter((p) =>
+  // Computed metrics backed by /api/v1/dashboard/stats
+  const selected = data.reports.find((report) => report.id === selectedId) || null;
+  const selectedPatient = resolvePatientForReport(selected);
+  const invoiceReport = data.reports.find((report) => report.id === invoiceId) || null;
+  const invoicePatient = resolvePatientForReport(invoiceReport);
+  const recordPatient =
+    data.patients.find(
+      (patient) => patient.id === patientRecordId || patient.backendId === patientRecordId
+    ) || null;
+
+  const finalReports = data.reports.filter((report) => report.status === 'Final');
+  const metrics = dashboardStats?.metrics;
+
+  const totalPatients = metrics?.registeredPatients ?? data.patients.length;
+  const todayPatients = metrics?.todayPatients ?? data.patients.filter((p) =>
     isToday(p.registeredOn || p.createdOn || p.createdAt)
   ).length;
-  const todayBookings = data.reports.filter((r) =>
+  const todayBookings = metrics?.todayBookings ?? data.reports.filter((r) =>
     isToday(r.registeredOn || r.createdOn || r.createdAt)
   ).length;
-  const pendingReports = data.reports.filter(
+  const pendingReports = metrics?.draftReports ?? data.reports.filter(
     (report) => report.status === 'Draft' || report.status === 'Pending'
   ).length;
-  const todayRevenue = data.reports.reduce((total, r) => {
-    const paid = Number(r.paid || 0);
-    if (paid <= 0) return total;
-    const isPaidToday =
-      isToday(r.paidOn) ||
-      (!r.paidOn && isToday(r.registeredOn || r.createdOn || r.createdAt));
-    return isPaidToday ? total + paid : total;
-  }, 0);
-  const todayRelease = data.reports.filter(
+  const todayRevenue = metrics?.todayRevenue ?? 0;
+  const todayRelease = metrics?.todayRelease ?? data.reports.filter(
     (r) =>
       (r.status === 'Final' || r.status === 'Completed') &&
-      isToday(r.createdOn || r.createdAt || r.registeredOn)
+      isToday(r.finalisedAt || r.createdOn || r.createdAt)
   ).length;
-  const latestReport =
-    data.reports && data.reports.length > 0 ? data.reports[0] : null;
+
+  const recentStatReport = dashboardStats?.recentReports?.[0];
+  const latestReport = recentStatReport
+    ? {
+        id: recentStatReport._id,
+        number: recentStatReport.reportNumber,
+        patientId:
+          recentStatReport.patientSnapshot?.patientNumber ||
+          recentStatReport.patientId?.patientNumber ||
+          recentStatReport.patientId?._id,
+        patientSnapshot: recentStatReport.patientSnapshot,
+      }
+    : (data.reports.length > 0 ? data.reports[0] : null);
+
   const latestPatient = latestReport
-    ? data.patients.find((p) => p.id === latestReport.patientId)
+    ? resolvePatientForReport(latestReport)
     : null;
+
   const catalogue = data.tests;
 
   const chosenInvestigations = (form) => {
@@ -687,7 +577,6 @@ export function AppProvider({ children }) {
     const bookableTestIds = form.getAll('bookableTestIds').map((id) => String(id).trim()).filter(Boolean);
     const selectedGroupIds = form.getAll('testGroups').map((g) => String(g).trim()).filter(Boolean);
 
-    // ONLY expand genuine orderable panels (recordType === 'panel'), NEVER department categories!
     const panelTests = testGroups
       .filter((group) => group.recordType === 'panel' && (selectedGroupIds.includes(group.id) || selectedGroupIds.includes(group.name)))
       .flatMap((group) => (group.tests || []).map((t) => (typeof t === 'string' ? t : t.name)));
@@ -696,7 +585,35 @@ export function AppProvider({ children }) {
     const resolvedTests = [];
     const seen = new Set();
 
-    // 1. Resolve by bookableTestIds if present
+    const extractRateAndMeta = (t, groupName = 'General') => {
+      let rate = t.rate !== undefined && t.rate !== null ? Number(t.rate) : 0;
+      let unit = t.unit || '';
+      let range = t.referenceRange || t.range || '';
+
+      if (Array.isArray(t.parameters) && t.parameters.length > 0) {
+        const pWithRate = t.parameters.find(
+          (p) => p && p.rate !== undefined && p.rate !== null && Number(p.rate) > 0
+        );
+        if (!rate && pWithRate) rate = Number(pWithRate.rate);
+        else if (!rate && t.parameters[0]?.rate !== undefined) {
+          rate = Number(t.parameters[0].rate);
+        }
+        if (!unit && t.parameters[0]?.unit) unit = t.parameters[0].unit;
+        if (!range && t.parameters[0]?.referenceRange) range = t.parameters[0].referenceRange;
+      }
+      if (!rate && t.pricing?.mrp) rate = Number(t.pricing.mrp);
+
+      return {
+        id: String(t.id || t._id || ''),
+        name: t.name || t.investigation,
+        category: groupName || t.category || 'General',
+        unit,
+        range,
+        rate: Number(rate || 0),
+      };
+    };
+
+    // 1. Resolve by bookableTestIds
     for (const testId of bookableTestIds) {
       for (const group of testGroups) {
         const tests = Array.isArray(group.tests) ? group.tests : [];
@@ -705,28 +622,20 @@ export function AppProvider({ children }) {
           const key = (match.name || testId).toLowerCase();
           if (!seen.has(key)) {
             seen.add(key);
-            let rate = match.name && match.name.toLowerCase() === 'hemoglobin' ? 500 : (Number(match.rate) || 0);
-            if (!rate && match.parameters?.[0]?.rate) rate = Number(match.parameters[0].rate);
-            if (!rate && match.pricing?.mrp) rate = Number(match.pricing.mrp);
-
             resolvedTests.push({
-              id: String(match.id || match._id),
-              name: match.name,
-              category: group.name,
+              ...extractRateAndMeta(match, group.name),
               categoryId: group.backendId || group._id,
-              unit: match.unit || match.parameters?.[0]?.unit || '',
-              range: match.referenceRange || match.parameters?.[0]?.referenceRange || '',
-              rate,
             });
           }
+          break;
         }
       }
     }
 
-    // 2. Resolve remaining names
+    // 2. Resolve remaining test names
     for (const name of allNames) {
       const cleanLower = String(name || '').trim().toLowerCase();
-      if (seen.has(cleanLower)) continue;
+      if (!cleanLower || seen.has(cleanLower)) continue;
       seen.add(cleanLower);
 
       let found = false;
@@ -737,32 +646,11 @@ export function AppProvider({ children }) {
             return String(tName || '').trim().toLowerCase() === cleanLower;
           });
           if (matchedTest && typeof matchedTest === 'object') {
-            let rate = matchedTest.name && matchedTest.name.toLowerCase() === 'hemoglobin' ? 500 : (Number(matchedTest.rate) || 0);
-            let unit = matchedTest.unit || '';
-            let range = matchedTest.referenceRange || '';
-
-            if (Array.isArray(matchedTest.parameters) && matchedTest.parameters.length > 0) {
-              const pWithRate = matchedTest.parameters.find(
-                (p) => p && p.rate !== undefined && p.rate !== null && Number(p.rate) > 0
-              );
-              if (pWithRate) rate = Number(pWithRate.rate);
-              else if (matchedTest.parameters[0]?.rate !== undefined)
-                rate = Number(matchedTest.parameters[0].rate);
-
-              if (!unit && matchedTest.parameters[0]?.unit) unit = matchedTest.parameters[0].unit;
-              if (!range && matchedTest.parameters[0]?.referenceRange) range = matchedTest.parameters[0].referenceRange;
-            }
-            if (!rate && matchedTest.rate) rate = Number(matchedTest.rate);
-            if (!rate && matchedTest.pricing?.mrp) rate = Number(matchedTest.pricing.mrp);
-
             resolvedTests.push({
+              ...extractRateAndMeta(matchedTest, group.name),
               id: String(matchedTest._id || matchedTest.id || name),
               name: matchedTest.name || name,
-              category: group.name,
               categoryId: group.backendId || group._id,
-              unit,
-              range,
-              rate,
             });
             found = true;
             break;
@@ -776,20 +664,9 @@ export function AppProvider({ children }) {
         );
         if (match) {
           resolvedTests.push({
-            id: String(match.id || match._id || name),
+            ...extractRateAndMeta(match, match.category || 'General'),
+            id: String(match.id || match.backendId || match._id || name),
             name: match.name || name,
-            category: match.category || 'General',
-            unit: match.unit || '',
-            range: match.range || match.referenceRange || '',
-            rate: match.name && match.name.toLowerCase() === 'hemoglobin' ? 500 : Number(match.rate || 0),
-          });
-        } else {
-          resolvedTests.push({
-            id: name,
-            name,
-            rate: cleanLower === 'hemoglobin' ? 500 : 0,
-            unit: '',
-            range: '',
           });
         }
       }
@@ -799,12 +676,9 @@ export function AppProvider({ children }) {
       .filter((g) => g.recordType === 'panel' && (selectedGroupIds.includes(g.id) || selectedGroupIds.includes(g.name)))
       .map((g) => g.name);
 
-    // Profiles such as CBC, LFT or KFT are reported parameter by parameter.
-    const reportedTests = expandPanelRows(resolvedTests);
-
     return {
-      tests: reportedTests,
-      bookableTestIds: reportedTests.map((t) => t.id).filter(Boolean),
+      tests: resolvedTests,
+      bookableTestIds: resolvedTests.map((t) => t.id).filter(Boolean),
       groups: genuinePanelIds,
     };
   };
@@ -836,20 +710,14 @@ export function AppProvider({ children }) {
       form.get('onlineReportRequested') === 'true' ||
       Boolean(form.get('onlineReportRequested'));
     const address = String(form.get('address') || '').trim();
-    const sampleType =
-      String(form.get('sampleType') || 'Blood').trim() || 'Blood';
-    const registeredOn =
-      String(form.get('registeredOn') || date()).trim() || date();
-    const collectedOn =
-      String(form.get('collectedOn') || registeredOn).trim() || registeredOn;
+    const sampleType = String(form.get('sampleType') || 'Blood').trim() || 'Blood';
+    const registeredOn = String(form.get('registeredOn') || date()).trim() || date();
+    const collectedOn = String(form.get('collectedOn') || registeredOn).trim() || registeredOn;
     const reportedOn = String(form.get('reportedOn') || '').trim();
     const feeOverrideRaw = form.get('feeOverride');
     const feeOverride = feeOverrideRaw !== null && feeOverrideRaw !== '' ? Number(feeOverrideRaw) : null;
-    const paidAmount = Number(form.get('paidAmount') || 0);
 
     let backendResult = null;
-    let apiMsg = '';
-    let apiErr = '';
     try {
       backendResult = await api.createPatient({
         title,
@@ -875,117 +743,27 @@ export function AppProvider({ children }) {
         bookableTestIds: chosen.bookableTestIds,
         testGroups: chosen.groups,
       });
-      if (backendResult) {
-        apiMsg = backendResult._apiMessage || 'Patient registered successfully';
-      }
     } catch (err) {
-      setNotice(err.message || 'Patient registration failed.');
-      return;
+      setNotice({ message: err.message || 'Patient registration failed.', type: 'error' });
+      return { success: false };
     }
 
-    const createdPatient = backendResult?.patient;
-    const createdReport = backendResult?.report;
+    const patient = mapBackendPatient(backendResult.patient);
+    const report = backendResult.report ? mapBackendReport(backendResult.report) : null;
 
-    const patient = {
-      id: createdPatient?.patientNumber || makeId('AD', data.patients.length),
-      backendId: createdPatient?._id,
-      title,
-      name,
-      age,
-      ageUnit,
-      gender,
-      mobile,
-      email,
-      aadhaar,
-      patientHistory,
-      onlineReportRequested,
-      sampleType,
-      registeredOn,
-      collectedOn: createdPatient?.collectedOn || collectedOn,
-      doctorId: referringDoctor?.id || '',
-      reference: referringDoctor?.name || 'Self',
-      address,
-    };
+    setData((current) => ({
+      ...current,
+      patients: [patient, ...current.patients],
+      reports: report ? [report, ...current.reports] : current.reports,
+    }));
 
-    const report = createdReport
-      ? {
-          id: createdReport._id,
-          backendId: createdReport._id,
-          number: createdReport.reportNumber,
-          version: createdReport.version,
-          patientId: patient.id,
-          sampleType,
-          registeredOn: createdReport.registeredOn || registeredOn,
-          collectedOn: createdReport.collectedOn || collectedOn,
-          reportedOn: createdReport.reportedOn || reportedOn,
-          status: createdReport.status || 'Draft',
-          createdOn: registeredOn,
-          fee: Number(createdReport.fee || 0),
-          paid: Number(createdReport.paid || 0),
-          doctorId: referringDoctor?.id || '',
-          doctorPercentage: referringDoctor?.referralPercentage || 0,
-          testGroups: chosen.groups,
-          bookedServices: createdReport.bookedServices || [],
-          hasCustomItemOrder: Boolean(createdReport.hasCustomItemOrder),
-          tests: normalizeReportItems(createdReport.items || []),
-        }
-      : chosen.tests.length > 0
-      ? {
-          id: crypto.randomUUID(),
-          number: makeId('AD-R', data.reports.length),
-          patientId: patient.id,
-          sampleType,
-          registeredOn,
-          collectedOn,
-          reportedOn,
-          status: 'Draft',
-          createdOn: registeredOn,
-          fee:
-            feeOverride !== null
-              ? feeOverride
-              : chosen.tests.reduce(
-                  (total, test) => total + Number(test.rate || 0),
-                  0
-                ),
-          paid: paidAmount,
-          doctorId: referringDoctor?.id || '',
-          doctorPercentage: referringDoctor?.referralPercentage || 0,
-          testGroups: chosen.groups,
-          bookedServices: chosen.tests.map((t) => ({
-            name: t.name,
-            rateSnapshot: Number(t.rate || (t.name?.toLowerCase() === 'hemoglobin' ? 500 : 0)),
-            testType: t.testType || 'investigation',
-          })),
-          tests: chosen.tests.map((test) => ({ ...test, value: '' })),
-        }
-      : null;
-
-    save({
-      ...data,
-      patients: [patient, ...data.patients],
-      reports: report ? [report, ...data.reports] : data.reports,
-    });
     formElement?.reset?.();
     setRegistrationGender('');
     setBookingPickerKey((key) => key + 1);
+    setNotice({ message: 'Patient registered successfully', type: 'success' });
+    invalidateMetrics();
 
-    if (backendResult) {
-      setNotice({
-        message: apiMsg || 'Patient registered successfully',
-        type: 'success',
-      });
-    } else if (apiErr) {
-      setNotice({
-        message: apiErr,
-        type: 'warning',
-      });
-    } else {
-      setNotice({
-        message: 'Patient registered successfully',
-        type: 'success',
-      });
-    }
-    return backendResult ? { success: true, patient: { ...patient, ...createdPatient, id: patient.id } } : { success: true, patient };
+    return { success: true, patient };
   };
 
   const updatePatient = async (patientId, payload) => {
@@ -995,46 +773,16 @@ export function AppProvider({ children }) {
     const identifier = existing?.backendId || patientId;
 
     let backendResult = null;
-    let apiMsg = '';
-    let apiErr = '';
-
     try {
       backendResult = await api.updatePatient(identifier, payload);
-      if (backendResult) {
-        apiMsg = backendResult._apiMessage || 'Patient updated successfully';
-      }
     } catch (err) {
-      console.warn('Backend updatePatient fallback:', err);
-      apiErr = err.message || 'Server connection error';
+      setNotice({ message: err.message || 'Failed to update patient details.', type: 'error' });
+      throw err;
     }
 
-    const referringDoctor = data.doctors.find(
-      (doc) => doc.id === payload.doctorId || doc.backendId === payload.doctorId
-    );
+    const updatedPatient = mapBackendPatient(backendResult);
 
-    const updatedPatient = {
-      ...existing,
-      ...payload,
-      id: existing?.id || patientId,
-      backendId: existing?.backendId || (backendResult?._id ? backendResult._id : undefined),
-      title: payload.title !== undefined ? payload.title : existing?.title || '',
-      name: payload.name !== undefined ? payload.name.trim() : existing?.name || '',
-      age: payload.age !== undefined ? Number(payload.age) : existing?.age,
-      ageUnit: payload.ageUnit || existing?.ageUnit || 'Years',
-      gender: payload.gender || existing?.gender || '',
-      mobile: payload.mobile !== undefined ? payload.mobile.trim() : existing?.mobile || '',
-      email: payload.email !== undefined ? payload.email.trim() : existing?.email || '',
-      aadhaar: payload.aadhaar !== undefined ? payload.aadhaar.trim() : existing?.aadhaar || '',
-      patientHistory: payload.patientHistory !== undefined ? payload.patientHistory.trim() : existing?.patientHistory || '',
-      onlineReportRequested: payload.onlineReportRequested !== undefined ? Boolean(payload.onlineReportRequested) : existing?.onlineReportRequested || false,
-      address: payload.address !== undefined ? payload.address.trim() : existing?.address || '',
-      sampleType: payload.sampleType !== undefined ? payload.sampleType : existing?.sampleType || 'Blood',
-      registeredOn: payload.registeredOn !== undefined ? payload.registeredOn : existing?.registeredOn || '',
-      doctorId: referringDoctor?.id || payload.doctorId || '',
-      reference: referringDoctor?.name || (payload.doctorId ? 'Self' : existing?.reference || 'Self'),
-    };
-
-    save((current) => ({
+    setData((current) => ({
       ...current,
       patients: current.patients.map((p) =>
         p.id === updatedPatient.id || (updatedPatient.backendId && p.backendId === updatedPatient.backendId)
@@ -1042,32 +790,29 @@ export function AppProvider({ children }) {
           : p
       ),
       reports: current.reports.map((r) =>
-        r.patientId === updatedPatient.id
+        r.patientId === updatedPatient.id || r.patientBackendId === updatedPatient.backendId
           ? {
               ...r,
               sampleType: updatedPatient.sampleType || r.sampleType,
+              patientSnapshot: r.patientSnapshot
+                ? {
+                    ...r.patientSnapshot,
+                    name: updatedPatient.name,
+                    title: updatedPatient.title,
+                    age: updatedPatient.age,
+                    ageUnit: updatedPatient.ageUnit,
+                    gender: updatedPatient.gender,
+                    mobile: updatedPatient.mobile,
+                    address: updatedPatient.address,
+                    sampleType: updatedPatient.sampleType,
+                  }
+                : r.patientSnapshot,
             }
           : r
       ),
     }));
 
-    if (backendResult) {
-      setNotice({
-        message: apiMsg || 'Patient details updated successfully',
-        type: 'success',
-      });
-    } else if (apiErr) {
-      setNotice({
-        message: `Saved locally: ${apiErr}`,
-        type: 'warning',
-      });
-    } else {
-      setNotice({
-        message: 'Patient details updated successfully',
-        type: 'success',
-      });
-    }
-
+    setNotice({ message: 'Patient details updated successfully', type: 'success' });
     return updatedPatient;
   };
 
@@ -1077,35 +822,30 @@ export function AppProvider({ children }) {
     );
     const identifier = existing?.backendId || existing?.id || reportId;
 
-    const backendResult = await api.updateReport(identifier, { ...payload, expectedVersion: existing?.version });
-    const updatedReport = {
-      ...existing,
-      id: existing?.id || backendResult._id,
-      backendId: backendResult._id,
-      status: backendResult.status,
-      version: backendResult.version,
-      sampleType: backendResult.sampleType,
-      reportedOn: backendResult.reportedOn,
-      collectedOn: backendResult.collectedOn,
-      fee: backendResult.fee,
-      discount: backendResult.discount,
-      paid: backendResult.paid,
-      bookedServices: backendResult.bookedServices ?? existing?.bookedServices,
-      tests: backendResult.items ? normalizeReportItems(backendResult.items, existing?.tests) : existing?.tests || [],
-    };
-    save((current) => ({
+    const backendResult = await api.updateReport(identifier, {
+      ...payload,
+      expectedVersion: existing?.version,
+    });
+    const updatedReport = mapBackendReport(backendResult);
+    if (existing?.invoice && !updatedReport.invoice) {
+      updatedReport.invoice = existing.invoice;
+    }
+
+    setData((current) => ({
       ...current,
-      reports: current.reports.map((report) => report.id === updatedReport.id ? updatedReport : report),
+      reports: current.reports.map((report) =>
+        report.id === updatedReport.id ? updatedReport : report
+      ),
     }));
-    setNotice({ message: backendResult._apiMessage || 'Report updated successfully', type: 'success' });
+    setNotice({ message: 'Report updated successfully', type: 'success' });
+    invalidateMetrics();
     return updatedReport;
   };
 
   const finalise = async (report, event) => {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
-    const customReportedOn =
-      String(values.get('reportedOn') || date()).trim() || date();
+    const customReportedOn = String(values.get('reportedOn') || date()).trim() || date();
     const tests = report.tests.map((test) => ({
       ...test,
       value: String(values.get(test.name) || '').trim(),
@@ -1118,31 +858,24 @@ export function AppProvider({ children }) {
       return;
     }
 
-    const targetId =
-      report.backendId || (report.id?.length === 24 ? report.id : null);
-    if (!targetId) {
-      setNotice('This report must be saved on the server before finalization.');
-      return;
-    }
+    const targetId = report.backendId || report.id;
     let finalized;
-    {
-      try {
-        const resultsPayload = tests.map((t) => ({
-          reportItemId: t.reportItemId,
-          testName: t.name,
-          ...(t.formulaSnapshot ? (t.override ? { override: t.override } : {}) : t.optionIds ? { optionIds: t.optionIds } : { value: t.value }),
-          remark: t.remark,
-        }));
-        finalized = await api.finalizeReport(targetId, {
-          expectedVersion: report.version,
-          items: resultsPayload,
-          reportedOn: customReportedOn,
-        });
-        reportReady.refresh.current?.();
-      } catch (err) {
-        setNotice(err.message || 'Could not finalise the report.');
-        return;
-      }
+    try {
+      const resultsPayload = tests.map((t) => ({
+        reportItemId: t.reportItemId,
+        testName: t.name,
+        ...(t.formulaSnapshot ? (t.override ? { override: t.override } : {}) : t.optionIds ? { optionIds: t.optionIds } : { value: t.value }),
+        remark: t.remark,
+      }));
+      finalized = await api.finalizeReport(targetId, {
+        expectedVersion: report.version,
+        items: resultsPayload,
+        reportedOn: customReportedOn,
+      });
+      reportReady.refresh.current?.();
+    } catch (err) {
+      setNotice({ message: err.message || 'Could not finalise the report.', type: 'error' });
+      return;
     }
 
     const updated = {
@@ -1150,18 +883,18 @@ export function AppProvider({ children }) {
       status: 'Final',
       version: finalized?.version,
       reportedOn: customReportedOn,
+      finalisedAt: finalized?.finalisedAt || new Date().toISOString(),
       bookedServices: finalized?.bookedServices ?? report.bookedServices,
       tests: finalized?.items ? normalizeReportItems(finalized.items, tests) : tests,
     };
-    save({
-      ...data,
-      reports: data.reports.map((item) =>
-        item.id === report.id ? updated : item
-      ),
-    });
+    setData((current) => ({
+      ...current,
+      reports: current.reports.map((item) => (item.id === report.id ? updated : item)),
+    }));
     setSelectedId(updated.id);
     setView('preview');
-    setNotice('Report finalised and ready to print.');
+    setNotice({ message: 'Report finalised and ready to print.', type: 'success' });
+    invalidateMetrics();
   };
 
   const openReport = (report) => {
@@ -1176,9 +909,7 @@ export function AppProvider({ children }) {
     const due = Math.max(0, fee - discount - paid);
     if (due > 0) {
       setNotice(
-        `Collect remaining balance of ₹${due.toFixed(
-          2
-        )} before generating the invoice for ${report.number}.`
+        `Collect remaining balance of ₹${due.toFixed(2)} before generating the invoice for ${report.number}.`
       );
       return;
     }
@@ -1187,66 +918,48 @@ export function AppProvider({ children }) {
   };
 
   const reorderReportTests = async (reportId, orderedItemIds) => {
-    try {
-      const targetId = String(reportId);
-      const res = await api.reorderReportItems(targetId, orderedItemIds);
-      if (res) {
-        setData((current) => {
-          const next = { ...current };
-          next.reports = (next.reports || []).map((r) => {
-            if (
-              String(r.id) === targetId ||
-              String(r.backendId) === targetId ||
-              String(r.number) === targetId
-            ) {
-              const newTests = res.items ? normalizeReportItems(res.items, r.tests) : r.tests;
-
-              return {
-                ...r,
-                version: res.version,
-                bookedServices: res.bookedServices ?? r.bookedServices,
-                hasCustomItemOrder: true,
-                tests: newTests,
-              };
-            }
-            return r;
-          });
-          return next;
-        });
-        setNotice({
-          message: 'Investigation order saved successfully.',
-          type: 'success',
-        });
-        return res;
-      }
-    } catch (err) {
-      console.warn('Backend reorderReportTests error:', err);
-      throw err;
+    const targetId = String(reportId);
+    const res = await api.reorderReportItems(targetId, orderedItemIds);
+    if (res) {
+      setData((current) => ({
+        ...current,
+        reports: (current.reports || []).map((r) => {
+          if (String(r.id) === targetId || String(r.backendId) === targetId || String(r.number) === targetId) {
+            return {
+              ...r,
+              version: res.version,
+              bookedServices: res.bookedServices ?? r.bookedServices,
+              hasCustomItemOrder: true,
+              tests: res.items ? normalizeReportItems(res.items, r.tests) : r.tests,
+            };
+          }
+          return r;
+        }),
+      }));
+      setNotice({ message: 'Investigation order saved successfully.', type: 'success' });
     }
+    return res;
   };
 
   const shareReportPdf = async () => {
     if (!selected) return;
     const outputMode = reportPrintOption;
-    const fileName = `Aradhya-Report-${selected.number}${
+    const prefix = labProfile?.code || 'Report';
+    const fileName = `${prefix}-Report-${selected.number}${
       outputMode === 'without' ? '-without-letterhead' : ''
     }.pdf`;
     setReportPdfMode(outputMode);
     setIsGeneratingReportPdf(true);
     try {
       await new Promise((resolve) =>
-        window.requestAnimationFrame(() =>
-          window.requestAnimationFrame(resolve)
-        )
+        window.requestAnimationFrame(() => window.requestAnimationFrame(resolve))
       );
       const pdf = await createReportPdf(document.querySelector('.preview-container .report-stack'));
       const file = new File([pdf], fileName, { type: 'application/pdf' });
+      api.requestReportDocument(selected.backendId || selected.id, outputMode !== 'without').catch(() => {});
       if (navigator.canShare?.({ files: [file] }) && navigator.share) {
         try {
-          await navigator.share({
-            files: [file],
-            title: `Report ${selected.number}`,
-          });
+          await navigator.share({ files: [file], title: `Report ${selected.number}` });
         } catch (error) {
           if (error?.name !== 'AbortError') throw error;
         }
@@ -1257,10 +970,10 @@ export function AppProvider({ children }) {
         link.download = fileName;
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
-        setNotice('PDF generated and downloaded. It is ready to share.');
+        setNotice({ message: 'PDF generated and downloaded. It is ready to share.', type: 'success' });
       }
     } catch {
-      setNotice('Unable to generate the PDF. Please try again.');
+      setNotice({ message: 'Unable to generate the PDF. Please try again.', type: 'error' });
     } finally {
       setReportPdfMode(null);
       setIsGeneratingReportPdf(false);
@@ -1269,11 +982,9 @@ export function AppProvider({ children }) {
 
   const printCatalogue = () => {
     document.body.classList.add('print-catalogue');
-    printDocument('Aradhya-Test-Availability');
-    window.setTimeout(
-      () => document.body.classList.remove('print-catalogue'),
-      1000
-    );
+    const titlePrefix = labProfile?.name ? labProfile.name.replace(/\s+/g, '-') : 'Lab';
+    printDocument(`${titlePrefix}-Test-Availability`);
+    window.setTimeout(() => document.body.classList.remove('print-catalogue'), 1000);
   };
 
   const createReport = async (event) => {
@@ -1285,303 +996,59 @@ export function AppProvider({ children }) {
     if (!patientId || !chosen.tests.length) {
       setNotice({
         title: 'Validation',
-        message:
-          'Choose a patient and at least one test group or individual investigation.',
+        message: 'Choose a patient and at least one test group or individual investigation.',
         type: 'warning',
       });
       return;
     }
-    const patient = data.patients.find((item) => item.id === patientId);
-    const formDoctorId = String(
-      form.get('doctorId') || newReportDoctorId || ''
-    ).trim();
+    const patient = data.patients.find(
+      (item) => item.id === patientId || item.backendId === patientId
+    );
+    const formDoctorId = String(form.get('doctorId') || newReportDoctorId || '').trim();
     const doctorIdToUse = formDoctorId || patient?.doctorId || '';
     const referringDoctor = data.doctors.find(
       (doctor) => doctor.id === doctorIdToUse || doctor.backendId === doctorIdToUse
     );
     const inputFee = Number(form.get('fee') || 0);
-    const calculatedFee = chosen.tests.reduce(
-      (total, test) => total + Number(test.rate || 0),
-      0
-    );
-    const fee = inputFee > 0 ? inputFee : calculatedFee;
-    const sampleType =
-      String(form.get('sampleType') || patient?.sampleType || 'Blood').trim() ||
-      'Blood';
-    const registeredOn =
-      String(
-        form.get('registeredOn') || patient?.registeredOn || date()
-      ).trim() || date();
-    const collectedOn =
-      String(form.get('collectedOn') || registeredOn).trim() || registeredOn;
+    const sampleType = String(form.get('sampleType') || patient?.sampleType || 'Blood').trim() || 'Blood';
+    const registeredOn = String(form.get('registeredOn') || patient?.registeredOn || date()).trim() || date();
+    const collectedOn = String(form.get('collectedOn') || registeredOn).trim() || registeredOn;
     const reportedOn = String(form.get('reportedOn') || '').trim();
 
     let backendReport = null;
-    let apiMsg = '';
-    let apiErr = '';
     try {
-      const patientIdentifier = patient?.backendId || patient?.id;
+      const patientIdentifier = patient?.backendId || patient?.id || patientId;
       const backendDoctorId =
         referringDoctor?.backendId ||
         (referringDoctor?.id?.length === 24 ? referringDoctor.id : undefined);
-      try {
-        backendReport = await api.createReport({
-          patientId: patientIdentifier,
-          doctorId: backendDoctorId,
-          feeOverride: fee,
-          sampleType,
-          registeredOn,
-          collectedOn,
-          reportedOn,
-          tests: chosen.tests.map((t) => t.name),
-          bookableTestIds: chosen.tests.map((t) => t.id).filter(Boolean),
-          testGroups: chosen.groups,
-        });
-      } catch (innerErr) {
-        if (
-          patient &&
-          (innerErr.message?.toLowerCase().includes('not found') ||
-            innerErr.status === 404)
-        ) {
-          const regResult = await api.createPatient({
-            title: patient.title || '',
-            name: patient.name,
-            age: patient.age,
-            ageUnit: patient.ageUnit || 'Years',
-            gender: patient.gender,
-            mobile: patient.mobile || '',
-            address: patient.address || '',
-            sampleType,
-            registeredOn,
-            collectedOn,
-            reportedOn,
-            doctorId: backendDoctorId,
-            tests: [],
-          });
-          if (regResult?.patient?._id) {
-            patient.backendId = regResult.patient._id;
-            backendReport = await api.createReport({
-              patientId: regResult.patient._id,
-              doctorId: backendDoctorId,
-              feeOverride: fee,
-              sampleType,
-              registeredOn,
-              collectedOn,
-              reportedOn,
-              tests: chosen.tests.map((t) => t.name),
-              bookableTestIds: chosen.tests.map((t) => t.id).filter(Boolean),
-              testGroups: chosen.groups,
-            });
-          }
-        } else {
-          throw innerErr;
-        }
-      }
 
-      if (backendReport) {
-        apiMsg = backendReport._apiMessage || 'Draft report created successfully';
-      }
+      backendReport = await api.createReport({
+        patientId: patientIdentifier,
+        doctorId: backendDoctorId,
+        feeOverride: inputFee > 0 ? inputFee : undefined,
+        sampleType,
+        registeredOn,
+        collectedOn,
+        reportedOn,
+        tests: chosen.tests.map((t) => t.name),
+        bookableTestIds: chosen.tests.map((t) => t.id).filter(Boolean),
+        testGroups: chosen.groups,
+      });
     } catch (err) {
-      setNotice(err.message || 'Booking failed.');
+      setNotice({ message: err.message || 'Booking failed.', type: 'error' });
       return;
     }
 
-    const report = backendReport
-      ? {
-          id: backendReport._id,
-          backendId: backendReport._id,
-          number: backendReport.reportNumber,
-          patientId,
-          sampleType,
-          registeredOn: backendReport.registeredOn || registeredOn,
-          collectedOn: backendReport.collectedOn || collectedOn,
-          reportedOn: backendReport.reportedOn || reportedOn,
-          status: backendReport.status || 'Draft',
-          createdOn: registeredOn,
-          fee: Number(backendReport.fee || fee || 0),
-          paid: Number(backendReport.paid || 0),
-          doctorId: referringDoctor?.id || backendReport.doctorId || '',
-          doctorBackendId: referringDoctor?.backendId,
-          doctorPercentage:
-            referringDoctor?.referralPercentage ??
-            backendReport.doctorSnapshot?.referralPercentage ??
-            0,
-          testGroups: chosen.groups,
-          version: backendReport.version,
-          bookedServices: backendReport.bookedServices || [],
-          invoice: backendReport.invoice || null,
-          hasCustomItemOrder: Boolean(backendReport.hasCustomItemOrder),
-          tests: normalizeReportItems(backendReport.items || []),
-        }
-      : {
-          id: crypto.randomUUID(),
-          number: makeId('AD-R', data.reports.length),
-          patientId,
-          sampleType,
-          registeredOn,
-          collectedOn,
-          reportedOn,
-          status: 'Draft',
-          createdOn: registeredOn,
-          fee,
-          paid: 0,
-          doctorId: referringDoctor?.id || '',
-          doctorBackendId: referringDoctor?.backendId,
-          doctorPercentage: referringDoctor?.referralPercentage || 0,
-          testGroups: chosen.groups,
-          bookedServices: chosen.tests.map((t) => ({
-            name: t.name,
-            rateSnapshot: Number(t.rate || (t.name?.toLowerCase() === 'hemoglobin' ? 500 : 0)),
-            testType: t.testType || 'investigation',
-          })),
-          tests: chosen.tests.map((test) => ({ ...test, value: '' })),
-        };
-
-    const updatedPatients = data.patients.map((p) => {
-      if (p.id === patientId && referringDoctor) {
-        return {
-          ...p,
-          doctorId: referringDoctor.id,
-          reference: referringDoctor.name,
-        };
-      }
-      return p;
-    });
-
-    save({
-      ...data,
-      patients: updatedPatients,
-      reports: [report, ...data.reports],
-    });
-    formElement?.reset?.();
+    const report = mapBackendReport(backendReport);
+    setData((current) => ({ ...current, reports: [report, ...current.reports] }));
+    setSelectedId(report.id);
+    setBookingPickerKey((key) => key + 1);
     setNewReportPatientId('');
     setNewReportDoctorId('');
     setBookingFee(0);
-
-    if (backendReport) {
-      setNotice({
-        message: apiMsg || 'Draft report created successfully',
-        type: 'success',
-      });
-    } else if (apiErr) {
-      setNotice({
-        message: apiErr,
-        type: 'warning',
-      });
-    } else {
-      setNotice({
-        message: 'Draft report created successfully',
-        type: 'success',
-      });
-    }
-
+    setNotice({ message: 'Draft report created successfully', type: 'success' });
+    invalidateMetrics();
     setView('results');
-  };
-
-  const addTest = async (event) => {
-    event.preventDefault();
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    const test = catalogueDetails({
-      code: String(form.get('code') || '').trim().toUpperCase(),
-      name: String(form.get('name') || '').trim(),
-      category: String(form.get('category') || '').trim(),
-      unit: String(form.get('unit') || '').trim(),
-      range: String(form.get('range') || '').trim(),
-      rate: form.get('rate'),
-    });
-    if (!test.name) return;
-    if (
-      catalogue.some(
-        (item) => (item.name || '').toLowerCase() === test.name.toLowerCase()
-      )
-    ) {
-      setNotice('This investigation already exists.');
-      return;
-    }
-    let backendTest = null;
-    try {
-      backendTest = await api.createTest({
-        code: test.code,
-        name: test.name,
-        category: test.category || 'Biochemistry',
-        unit: test.unit || '',
-        referenceRange: test.range,
-        rate: Number(test.rate || 0),
-      });
-      setNotice(`✓ ${test.name} added to the test catalogue.`);
-    } catch (err) {
-      console.warn('Backend add test fallback:', err);
-      setNotice(`${test.name} added to the test catalogue.`);
-    }
-    const saved = {
-      ...test,
-      backendId: backendTest?._id,
-      id: backendTest?._id || test.name,
-    };
-    save({ ...data, tests: [...catalogue, saved] });
-    formElement?.reset?.();
-  };
-
-  const saveTest = async (originalName, draft) => {
-    const updated = catalogueDetails({ ...draft, name: originalName });
-    const existing = catalogue.find((t) => t.name === originalName);
-    const targetId =
-      existing?.backendId ||
-      (existing?.id && String(existing.id).length === 24
-        ? existing.id
-        : null) ||
-      originalName;
-    let savedBackendId = existing?.backendId;
-    try {
-      const backendTest = await api.updateTest(targetId, {
-        name: updated.name,
-        category: updated.category,
-        unit: updated.unit,
-        referenceRange: updated.range,
-        rate: Number(updated.rate || 0),
-        alertable: updated.alertable !== false,
-      });
-      if (backendTest?._id) {
-        savedBackendId = backendTest._id;
-        updated.backendId = backendTest._id;
-        updated.id = backendTest._id;
-      }
-      setNotice(`✓ ${updated.name} updated successfully.`);
-    } catch (err) {
-      console.warn('Backend update test fallback:', err);
-      setNotice(`${updated.name} updated.`);
-    }
-    save({
-      ...data,
-      tests: catalogue.map((test) =>
-        test.name === originalName
-          ? {
-              ...updated,
-              backendId: savedBackendId,
-              id: savedBackendId || test.id,
-            }
-          : test
-      ),
-    });
-  };
-
-  const removeTest = async (name) => {
-    const existing = catalogue.find((t) => t.name === name);
-    const targetId =
-      existing?.backendId ||
-      (existing?.id && String(existing.id).length === 24
-        ? existing.id
-        : null) ||
-      name;
-    try {
-      await api.deleteTest(targetId);
-      setNotice(`✓ ${name} removed from the catalogue.`);
-    } catch (err) {
-      console.warn('Backend delete test fallback:', err);
-      setNotice(`${name} removed from the catalogue.`);
-    }
-    save({ ...data, tests: catalogue.filter((test) => test.name !== name) });
   };
 
   const addDoctor = async (event) => {
@@ -1589,77 +1056,65 @@ export function AppProvider({ children }) {
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const raw = {
-      name: String(form.get('name')).trim(),
-      specialty: String(form.get('specialty')).trim(),
-      mobile: String(form.get('mobile')).trim(),
-      address: String(form.get('address')).trim(),
+      name: String(form.get('name') || '').trim(),
+      specialty: String(form.get('specialty') || '').trim(),
+      mobile: String(form.get('mobile') || '').trim(),
+      address: String(form.get('address') || '').trim(),
       referralPercentage: form.get('referralPercentage'),
     };
     if (!raw.name) return;
-    let backendDoctor = null;
+
     try {
-      backendDoctor = await api.createDoctor({
+      const backendDoctor = await api.createDoctor({
         name: raw.name,
         specialty: raw.specialty,
         mobile: raw.mobile,
         address: raw.address,
         referralPercentage: Number(raw.referralPercentage || 0),
       });
+      const doctor = normaliseDoctor(backendDoctor);
+      setData((current) => ({ ...current, doctors: [doctor, ...current.doctors] }));
+      formElement?.reset?.();
+      setNotice({ message: `${doctor.name} saved to the referring doctor directory.`, type: 'success' });
+      invalidateMetrics();
     } catch (err) {
-      console.warn('Backend add doctor fallback:', err);
+      setNotice({ message: err.message || 'Failed to add doctor.', type: 'error' });
     }
-    const doctor = normaliseDoctor({
-      id: backendDoctor?._id || crypto.randomUUID(),
-      backendId: backendDoctor?._id,
-      doctorCode:
-        backendDoctor?.doctorCode || makeId('DR', data.doctors.length),
-      name: raw.name,
-      specialty: raw.specialty,
-      mobile: raw.mobile,
-      address: raw.address,
-      referralPercentage: raw.referralPercentage,
-    });
-    save({ ...data, doctors: [doctor, ...data.doctors] });
-    formElement?.reset?.();
-    setNotice(`${doctor.name} saved to the referring doctor directory.`);
   };
 
   const updateDoctor = async (doctorId, draft) => {
-    const updated = normaliseDoctor({ ...draft, id: doctorId });
+    const existing = data.doctors.find((d) => d.id === doctorId || d.backendId === doctorId);
+    const updated = normaliseDoctor({ ...draft, id: existing?.id || doctorId });
     if (!updated.name) {
-      setNotice('A doctor or organisation name is required.');
+      setNotice({ message: 'A doctor or organisation name is required.', type: 'warning' });
       return;
     }
-    const existing = data.doctors.find((d) => d.id === doctorId);
-    if (existing?.backendId || (doctorId && doctorId.length === 24)) {
-      try {
-        await api.updateDoctor(existing?.backendId || doctorId, {
-          name: updated.name,
-          specialty: updated.specialty,
-          mobile: updated.mobile,
-          address: updated.address,
-          referralPercentage: Number(updated.referralPercentage || 0),
-        });
-      } catch (err) {
-        console.warn('Backend update doctor fallback:', err);
-      }
+    try {
+      const backendDoctor = await api.updateDoctor(existing?.backendId || doctorId, {
+        name: updated.name,
+        specialty: updated.specialty,
+        mobile: updated.mobile,
+        address: updated.address,
+        referralPercentage: Number(updated.referralPercentage || 0),
+      });
+      const normalised = normaliseDoctor({ ...backendDoctor, earnings: existing?.earnings });
+      setData((current) => ({
+        ...current,
+        doctors: current.doctors.map((doctor) =>
+          doctor.id === existing?.id || doctor.id === doctorId ? normalised : doctor
+        ),
+      }));
+      setNotice({ message: `${normalised.name} updated.`, type: 'success' });
+    } catch (err) {
+      setNotice({ message: err.message || 'Failed to update doctor.', type: 'error' });
     }
-    save({
-      ...data,
-      doctors: data.doctors.map((doctor) =>
-        doctor.id === doctorId ? updated : doctor
-      ),
-    });
-    setNotice(`${updated.name} updated.`);
   };
 
   const collectPayment = async (report, paymentData) => {
     const isObject = typeof paymentData === 'object' && paymentData !== null;
     const prevPaid = Number(report.paid || 0);
     const numTotal =
-      isObject && paymentData.total !== undefined
-        ? Number(paymentData.total)
-        : Number(report.fee || 0);
+      isObject && paymentData.total !== undefined ? Number(paymentData.total) : Number(report.fee || 0);
     const numDiscount =
       isObject && paymentData.discount !== undefined
         ? Number(paymentData.discount)
@@ -1671,11 +1126,9 @@ export function AppProvider({ children }) {
 
     let collectingNow = 0;
     if (isObject) {
-      if (paymentData.collectingNow !== undefined) {
-        collectingNow = Number(paymentData.collectingNow);
-      } else if (paymentData.amount !== undefined) {
-        collectingNow = Number(paymentData.amount);
-      } else if (paymentData.received !== undefined) {
+      if (paymentData.collectingNow !== undefined) collectingNow = Number(paymentData.collectingNow);
+      else if (paymentData.amount !== undefined) collectingNow = Number(paymentData.amount);
+      else if (paymentData.received !== undefined) {
         const rVal = Number(paymentData.received);
         collectingNow = rVal >= prevPaid ? rVal - prevPaid : rVal;
       }
@@ -1684,78 +1137,81 @@ export function AppProvider({ children }) {
     }
     collectingNow = Math.max(0, collectingNow);
 
-    const netPayable = Math.max(0, numTotal - numDiscount);
-    const newTotalPaid = Math.min(netPayable, prevPaid + collectingNow);
-    const newDue = Math.max(0, netPayable - newTotalPaid);
-
-    if (report.backendId || (report.id && report.id.length === 24)) {
-      try {
-        const invoices = await api.getInvoices({
-          reportId: report.backendId || report.id,
+    const reportBackendId = report.backendId || report.id;
+    let recorded;
+    try {
+      let invoices = await api.getInvoices({ reportId: reportBackendId });
+      let targetInvoice = Array.isArray(invoices) && invoices.length ? invoices[0] : null;
+      if (!targetInvoice) {
+        targetInvoice = await api.createInvoice({
+          reportId: reportBackendId,
+          total: numTotal,
+          discount: numDiscount,
         });
-        if (Array.isArray(invoices) && invoices.length) {
-          await api.recordPayment(invoices[0]._id, {
-            amount: collectingNow,
-            method: paymentMethod,
-            discount: numDiscount,
-          });
-        }
-      } catch (err) {
-        console.warn('Backend payment recording fallback:', err);
       }
+
+      if (collectingNow <= 0) {
+        setNotice({ message: 'Enter a positive payment amount to collect.', type: 'warning' });
+        return null;
+      }
+
+      recorded = await api.recordPayment(targetInvoice._id || targetInvoice.id, {
+        amount: collectingNow,
+        method: paymentMethod,
+        ...(prevPaid === 0 ? { discount: numDiscount, total: numTotal } : {}),
+      });
+    } catch (err) {
+      setNotice({ message: err.message || 'Failed to record payment.', type: 'error' });
+      throw err;
     }
 
-    save({
-      ...data,
-      reports: data.reports.map((item) =>
-        item.id === report.id
+    const updatedInvoice = recorded?.invoice || {};
+    const newTotalFee = Number(updatedInvoice.total ?? numTotal);
+    const newDiscount = Number(updatedInvoice.discount ?? numDiscount);
+    const newTotalPaid = Number(updatedInvoice.paid ?? (prevPaid + collectingNow));
+    const newDue = Number(updatedInvoice.balance ?? Math.max(0, newTotalFee - newDiscount - newTotalPaid));
+
+    setData((current) => ({
+      ...current,
+      reports: current.reports.map((item) =>
+        item.id === report.id || item.backendId === reportBackendId
           ? {
               ...item,
-              fee: numTotal,
-              discount: numDiscount,
+              fee: newTotalFee,
+              discount: newDiscount,
               paid: newTotalPaid,
-              paymentMethod: paymentMethod,
+              paymentMethod,
               paidOn: date(),
               isCollected: newDue === 0,
+              invoice: {
+                ...(item.invoice || {}),
+                ...updatedInvoice,
+              },
             }
           : item
       ),
-    });
+    }));
 
-    const p = data.patients.find((item) => item.id === report.patientId);
+    const p = resolvePatientForReport(report);
     const pName = p ? patientName(p) : 'Patient';
     if (newDue === 0) {
       setNotice({
         title: 'Payment complete',
         message:
           prevPaid > 0
-            ? `Due cleared: ₹${collectingNow.toFixed(
-                2
-              )} collected for ${pName} (${
-                report.number
-              }). Full bill of ₹${numTotal.toFixed(
-                2
-              )} is now Paid in Full. Tax Invoice is ready to print.`
-            : `Full payment of ₹${collectingNow.toFixed(
-                2
-              )} recorded for ${pName} (${
-                report.number
-              }). Tax Invoice is ready to print.`,
+            ? `Due cleared: ₹${collectingNow.toFixed(2)} collected for ${pName} (${report.number}). Full bill of ₹${newTotalFee.toFixed(2)} is now Paid in Full.`
+            : `Full payment of ₹${collectingNow.toFixed(2)} recorded for ${pName} (${report.number}). Tax Invoice is ready to print.`,
         type: 'success',
       });
     } else {
       setNotice({
         title: 'Partial payment recorded',
-        message: `Partial payment of ₹${collectingNow.toFixed(
-          2
-        )} recorded for ${pName} (${
-          report.number
-        }). Remaining due: ₹${newDue.toFixed(
-          2
-        )}. Tax invoice will be generated upon full payment.`,
+        message: `Partial payment of ₹${collectingNow.toFixed(2)} recorded for ${pName} (${report.number}). Remaining due: ₹${newDue.toFixed(2)}.`,
         type: 'warning',
       });
     }
+    invalidateMetrics();
+    return recorded;
   };
 
   useEffect(() => {
@@ -1764,16 +1220,22 @@ export function AppProvider({ children }) {
     const print = async () => {
       try {
         await waitForReportPages(document.querySelector('.preview-container .report-stack'));
-        if (!cancelled) printDocument(`Aradhya-Report-${selected.number}${reportPrintMode === 'without' ? '-without-letterhead' : ''}`);
+        const prefix = labProfile?.code || 'Report';
+        if (!cancelled) {
+          printDocument(`${prefix}-Report-${selected.number}${reportPrintMode === 'without' ? '-without-letterhead' : ''}`);
+          api.requestReportDocument(selected.backendId || selected.id, reportPrintMode !== 'without').catch(() => {});
+        }
       } catch (error) {
-        if (!cancelled) setNotice(error.message);
+        if (!cancelled) setNotice({ message: error.message, type: 'error' });
       } finally {
         if (!cancelled) setReportPrintMode(null);
       }
     };
     print();
-    return () => { cancelled = true; };
-  }, [reportPrintMode, selected]);
+    return () => {
+      cancelled = true;
+    };
+  }, [reportPrintMode, selected, labProfile]);
 
   const handleLogin = async (event) => {
     event.preventDefault();
@@ -1787,64 +1249,26 @@ export function AppProvider({ children }) {
       return;
     }
 
-    // Frontend-only sign-in with the Aradhya administrator account
-    const typed = username.toLowerCase();
-    const storedPassword =
-      localStorage.getItem(LOCAL_AUTH.passwordKey) ||
-      LOCAL_AUTH.defaultPassword;
-    if (
-      (typed === LOCAL_AUTH.username || typed === LOCAL_AUTH.email) &&
-      password === storedPassword
-    ) {
-      const localUser = { ...DEFAULT_USER };
-      try {
-        [localStorage, sessionStorage].forEach((store) => {
-          store.setItem('aradhya-diagnostic-session', 'active');
-          store.setItem('aradhya-diagnostic-user', JSON.stringify(localUser));
-          store.setItem(LOCAL_AUTH.modeKey, 'local');
-        });
-      } catch {}
-      setCurrentUser(localUser);
-      setLabProfile(DEFAULT_LAB_PROFILE);
-      setLoggedIn(true);
-      setLoginError('');
-      setNotice('Signed in to the laboratory workspace.');
-      return;
-    }
-
     try {
       setAuthLoading(true);
       const loginRes = await api.login(username, password);
-      if (!loginRes || !loginRes.user) {
-        throw new Error('Invalid login response from server.');
+      const user = loginRes?.user;
+      if (user) {
+        setCurrentUser(user);
+        if (user.laboratory) {
+          setLabProfile(mapLabProfile(user.laboratory));
+        }
       }
-      setCurrentUser(loginRes.user);
-      if (loginRes.user.laboratory) {
-        const lab = loginRes.user.laboratory;
-        setLabProfile((prev) => ({
-          ...prev,
-          name: lab.name || prev.name,
-          address: lab.address || prev.address,
-          phones:
-            lab.phones && lab.phones.length ? lab.phones : prev.phones,
-          email: lab.email || prev.email,
-          certificateNumber: lab.medicalCertificate || prev.certificateNumber,
-          authorisedSignatory:
-            lab.authorisedSignatory || prev.authorisedSignatory,
-          registrationAuthority:
-            lab.registrationDetails || prev.registrationAuthority,
-        }));
-      }
-      sessionStorage.setItem('aradhya-diagnostic-session', 'active');
       setLoggedIn(true);
       setLoginError('');
-      setNotice('Connected to Aradhya Diagnostic.');
+      setNotice({
+        message: `Connected to ${user?.laboratory?.name || labProfile?.name || 'Laboratory'}.`,
+        type: 'success',
+      });
     } catch (err) {
       setLoggedIn(false);
-      sessionStorage.removeItem('aradhya-diagnostic-session');
-      sessionStorage.removeItem('aradhya-diagnostic-token');
-      sessionStorage.removeItem('aradhya-diagnostic-user');
-      setLoginError('The username or password is incorrect.');
+      setCurrentUser(null);
+      setLoginError(err.message || 'The username or password is incorrect.');
     } finally {
       setAuthLoading(false);
     }
@@ -1873,10 +1297,7 @@ export function AppProvider({ children }) {
       setAuthNotice(msg);
       setAuthNoticeType('success');
     } catch (err) {
-      setAuthNotice(
-        err.message ||
-          'Failed to send OTP. Please check the email/username and try again.'
-      );
+      setAuthNotice(err.message || 'Failed to send OTP. Please check the email/username and try again.');
       setAuthNoticeType('error');
     } finally {
       setAuthLoading(false);
@@ -1945,14 +1366,11 @@ export function AppProvider({ children }) {
       setConfirmPassword('');
       setNotice({
         title: 'Password reset successful',
-        message:
-          'Your password has been reset successfully! You can now log in with your new password.',
+        message: 'Your password has been reset successfully! You can now log in with your new password.',
         type: 'success',
       });
     } catch (err) {
-      setAuthNotice(
-        err.message || 'Failed to reset password. Please verify the OTP.'
-      );
+      setAuthNotice(err.message || 'Failed to reset password. Please verify the OTP.');
       setAuthNoticeType('error');
     } finally {
       setAuthLoading(false);
@@ -1960,32 +1378,23 @@ export function AppProvider({ children }) {
   };
 
   const handleLogout = async () => {
-    if (localStorage.getItem(LOCAL_AUTH.modeKey) === 'local') {
-      // Frontend-only session: keep saved lab data and password, end the session.
-      ['aradhya-diagnostic-session', 'aradhya-diagnostic-user', LOCAL_AUTH.modeKey].forEach(
-        (key) => {
-          try {
-            localStorage.removeItem(key);
-            sessionStorage.removeItem(key);
-          } catch {}
-        }
-      );
-      setLoggedIn(false);
-      setView('dashboard');
-      return;
-    }
     try {
       await api.logout();
     } catch (err) {
       console.warn('Logout error:', err);
     } finally {
-      try {
-        localStorage.clear();
-      } catch (_) {}
-      try {
-        sessionStorage.clear();
-      } catch (_) {}
       setLoggedIn(false);
+      setCurrentUser(null);
+      screenRequests.current = new Map();
+      setBookingTests([]);
+      setTestBookingLoading(false);
+      setData(EMPTY_DATA);
+      setDashboardStats({ metrics: null, recentReports: [] });
+      setBillingSummary(null);
+      setTestGroups([]);
+      setSelectedId(null);
+      setInvoiceId(null);
+      setPatientRecordId(null);
       setView('dashboard');
     }
   };
@@ -1994,6 +1403,7 @@ export function AppProvider({ children }) {
     canViewReportNotifications,
     reportReadyNotifications: reportReady.notifications,
     reportNotificationsUnavailable: reportReady.unavailable,
+    reportReady,
     data,
     setData,
     view,
@@ -2011,13 +1421,7 @@ export function AppProvider({ children }) {
     bookingFee,
     setBookingFee,
     testBookingLoading,
-    setTestBookingLoading,
-    testBookingApiInfo,
-    setTestBookingApiInfo,
-    testBookingRawJson,
-    setTestBookingRawJson,
-    showApiResponse,
-    setShowApiResponse,
+    bookingTests,
     bookingPickerKey,
     setBookingPickerKey,
     registrationGender,
@@ -2059,12 +1463,16 @@ export function AppProvider({ children }) {
     setAuthNoticeType,
     loginError,
     setLoginError,
+    authChecked,
     loggedIn,
     setLoggedIn,
     currentUser,
     setCurrentUser,
     labProfile,
     setLabProfile,
+    metadata,
+    dashboardStats,
+    billingSummary,
     testGroups,
     setTestGroups,
     sidebarCollapsed,
@@ -2091,7 +1499,6 @@ export function AppProvider({ children }) {
     // Methods
     save,
     syncWithBackend,
-    loadTestBookingData,
     chosenInvestigations,
     registerPatient,
     updatePatient,
@@ -2102,9 +1509,6 @@ export function AppProvider({ children }) {
     shareReportPdf,
     printCatalogue,
     createReport,
-    addTest,
-    saveTest,
-    removeTest,
     addDoctor,
     updateDoctor,
     collectPayment,

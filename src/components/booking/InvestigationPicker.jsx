@@ -1,20 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { TEST_GROUPS as FALLBACK_TEST_GROUPS } from '../../constants';
 import './InvestigationPicker.css';
 
 export default function InvestigationPicker({
   catalogue = [],
-  testGroups = FALLBACK_TEST_GROUPS,
+  testGroups = [],
   booking = false,
   onSelectionChange,
 }) {
   const [selectedGroups, setSelectedGroups] = useState(() => new Set());
   const [selectedTests, setSelectedTests] = useState(() => new Set());
   const [search, setSearch] = useState('');
-  const groupsList =
-    Array.isArray(testGroups) && testGroups.length
-      ? testGroups
-      : FALLBACK_TEST_GROUPS;
+  const groupsList = Array.isArray(testGroups) ? testGroups : [];
   const groupedTestNames = new Set(
     groupsList.flatMap((group) => group.tests || [])
   );

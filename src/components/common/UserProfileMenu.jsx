@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   LuUser,
@@ -12,7 +12,7 @@ import {
 } from 'react-icons/lu';
 
 export default function UserProfileMenu() {
-  const { currentUser, labProfile, data, setView, handleLogout } = useApp();
+  const { currentUser, labProfile, todayRevenue, setView, handleLogout } = useApp();
   const [isOpen, setIsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const menuRef = useRef(null);
@@ -39,24 +39,14 @@ export default function UserProfileMenu() {
     };
   }, [isOpen]);
 
-  const userName = currentUser?.name || 'Administrator';
+  const userName = currentUser?.name || '';
   const userRole = currentUser?.role
     ? currentUser.role.charAt(0).toUpperCase() + currentUser.role.slice(1)
-    : 'Administrator';
+    : '';
   const labId =
-    labProfile?.labCode || currentUser?.laboratory?.code || 'AD';
+    labProfile?.code || currentUser?.laboratory?.code || '';
 
-  // Calculate today's total revenue
-  const todayTotal = useMemo(() => {
-    const today = new Date().toDateString();
-    return (data?.reports || []).reduce((acc, r) => {
-      const isToday =
-        r.createdOn && new Date(r.createdOn).toDateString() === today;
-      return isToday
-        ? acc + (Number(r.fee || 0) - Number(r.discount || 0))
-        : acc;
-    }, 0);
-  }, [data?.reports]);
+  const todayTotal = Number(todayRevenue || 0);
 
   const handleCopyLabId = (e) => {
     e.stopPropagation();

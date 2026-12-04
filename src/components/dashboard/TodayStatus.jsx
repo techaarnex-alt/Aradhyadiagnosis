@@ -3,8 +3,20 @@ import { useApp } from '../../context/AppContext';
 import { patientName } from '../../utils/helpers';
 
 export default function TodayStatus() {
-  const { todayBookings, data, latestReport, latestPatient, pendingReports, setView } =
-    useApp();
+  const {
+    todayBookings,
+    data,
+    dashboardStats,
+    latestReport,
+    latestPatient,
+    pendingReports,
+    setView,
+  } = useApp();
+
+  const metrics = dashboardStats?.metrics || {};
+  const totalReportsCount = metrics.totalReports ?? data.reports.length;
+  const activeCatalogueCount = metrics.activeCatalogueTests ?? data.tests.length;
+  const totalCategoriesCount = metrics.totalCategories ?? 0;
 
   const statusItems = [
     {
@@ -20,7 +32,7 @@ export default function TodayStatus() {
       desc: latestReport
         ? `Latest: ${latestReport.number} · ${patientName(latestPatient) || 'Patient'}`
         : 'No reports finalized yet today',
-      count: data.reports.length,
+      count: totalReportsCount,
       dotColor: 'bg-emerald-600',
       badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
       action: () => setView('reports'),
@@ -35,8 +47,8 @@ export default function TodayStatus() {
     },
     {
       title: 'Active Test Catalogue',
-      desc: 'Nested laboratory tests across 10 categories',
-      count: 91,
+      desc: `Nested laboratory tests across ${totalCategoriesCount} categories`,
+      count: activeCatalogueCount,
       dotColor: 'bg-purple-600',
       badgeColor: 'bg-purple-50 text-purple-700 border-purple-200',
       action: () => {

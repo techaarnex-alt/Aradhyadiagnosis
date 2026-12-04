@@ -6,7 +6,7 @@ import { LuPlus } from 'react-icons/lu';
 import './Sidebar.css';
 
 export default function Sidebar() {
-  const { view, setView, handleLogout, sidebarCollapsed, toggleSidebar } = useApp();
+  const { view, setView, handleLogout, sidebarCollapsed, toggleSidebar, labProfile } = useApp();
 
   const isExpanded = !sidebarCollapsed;
 
@@ -47,7 +47,7 @@ export default function Sidebar() {
         <div className="sidebar-header">
           {isExpanded ? (
             <div className="brand-expanded-area">
-              <AradhyaMark compact />
+              <AradhyaMark compact labName={labProfile?.name} tagline={labProfile?.tagline} />
               <button
                 type="button"
                 className="sidebar-toggle-btn"

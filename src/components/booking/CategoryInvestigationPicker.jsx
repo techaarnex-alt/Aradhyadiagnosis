@@ -1,19 +1,23 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { api } from '../../api';
 import TestCategoryIcon from '../common/TestCategoryIcon';
 import './CategoryInvestigationPicker.css';
 
 export default function CategoryInvestigationPicker({
   catalogue = [],
   testGroups = [],
+  tests = [],
+  loadingGroups = false,
   onSelectionChange,
 }) {
-  // Test groups and tests loaded 100% dynamically via API (NO localStorage, NO cookies, NO static files)
-  const [testGroupsList, setTestGroupsList] = useState(() =>
-    Array.isArray(testGroups) && testGroups.length ? testGroups : []
-  );
-  const [testsLookupMap, setTestsLookupMap] = useState(new Map());
-  const [loadingGroups, setLoadingGroups] = useState(false);
+  const testGroupsList = useMemo(() => testGroups.map((group) => group.rawGroup || group), [testGroups]);
+  const testsLookupMap = useMemo(() => {
+    const byName = new Map();
+    for (const test of tests) {
+      const name = (test.name || test.investigation || '').trim().toLowerCase();
+      if (name) byName.set(name, test);
+    }
+    return byName;
+  }, [tests]);
   const [activeCategory, setActiveCategory] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -21,53 +25,6 @@ export default function CategoryInvestigationPicker({
 
   const containerRef = useRef(null);
   const inputRef = useRef(null);
-
-  // Fetch test groups and tests directly from backend API endpoints
-  useEffect(() => {
-    let isMounted = true;
-    setLoadingGroups(true);
-
-    Promise.all([
-      api.getTestGroups().catch((err) => {
-        console.warn('Error fetching /api/v1/test-groups:', err);
-        return [];
-      }),
-      api.getTests({ limit: 1500 }).catch((err) => {
-        console.warn('Error fetching /api/v1/tests:', err);
-        return [];
-      }),
-    ])
-      .then(([groupsData, testsData]) => {
-        if (!isMounted) return;
-
-        if (Array.isArray(groupsData) && groupsData.length > 0) {
-          setTestGroupsList(groupsData);
-          if (!activeCategory) {
-            setActiveCategory('All');
-          }
-        }
-
-        // Build lookup map for individual test records by lowercase name
-        const map = new Map();
-        const testItems = Array.isArray(testsData)
-          ? testsData
-          : testsData?.tests || testsData?.data || [];
-        if (Array.isArray(testItems)) {
-          testItems.forEach((t) => {
-            const name = (t.name || t.investigation || '').trim().toLowerCase();
-            if (name) map.set(name, t);
-          });
-        }
-        setTestsLookupMap(map);
-      })
-      .finally(() => {
-        if (isMounted) setLoadingGroups(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
 
   // Ensure 'All' category is selected once groups are loaded
   useEffect(() => {
@@ -101,6 +58,9 @@ export default function CategoryInvestigationPicker({
     if (Array.isArray(group.tests)) {
       group.tests.forEach((t) => {
         if (!t) return;
+        if (typeof t === 'object' && (t.status === 'inactive' || t.orderable === false)) {
+          return;
+        }
         const name = typeof t === 'string' ? t.trim() : (t.name || t.investigation || '').trim();
         // Skip invalid/unnamed tests
         if (!name) return;
@@ -110,9 +70,7 @@ export default function CategoryInvestigationPicker({
         seen.add(lower);
 
         let rate = 0;
-        if (lower === 'hemoglobin') {
-          rate = 500; // Authoritative approved selling price for Hemoglobin
-        } else if (typeof t === 'object') {
+        if (typeof t === 'object') {
           // Priority A: Check root rate
           if (t.rate !== undefined && t.rate !== null && Number(t.rate) > 0) {
             rate = Number(t.rate);

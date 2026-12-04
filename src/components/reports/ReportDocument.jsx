@@ -1,5 +1,4 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { DEFAULT_LAB_PROFILE } from '../../constants';
 import { patientName, date } from '../../utils/helpers';
 import { planReportPages, splitReportPage } from '../../utils/reportPagination';
 import { getResultFlag } from '../../utils/referenceRange';
@@ -33,19 +32,29 @@ export default function ReportDocument({
     const sheets = Array.from(stackRef.current.querySelectorAll('.ar-report-page'));
     const overflowingPages = sheets.flatMap((sheet, index) => {
       const table = sheet.querySelector('.ar-report-table');
-      const end = sheet.querySelector('.ar-end');
       const signature = sheet.querySelector('.ar-sign');
-      const footerTop = Math.min(
-        signature?.getBoundingClientRect().top ?? Infinity,
-        end?.getBoundingClientRect().top ?? Infinity
-      );
-      return table && table.getBoundingClientRect().bottom > footerTop - 4 ? [index] : [];
+      if (!table) return [];
+      const pageStyle = getComputedStyle(sheet);
+      const pageBottom = sheet.getBoundingClientRect().bottom
+        - parseFloat(pageStyle.paddingBottom) - parseFloat(pageStyle.borderBottomWidth);
+      const footerTop = signature?.getClientRects().length ? signature.getBoundingClientRect().top : pageBottom;
+      const tableBottom = table.getBoundingClientRect().bottom;
+      const limit = Math.min(footerTop, pageBottom) - 4;
+      if (tableBottom <= limit) return [];
+
+      const results = Array.from(table.querySelectorAll('[data-result-row]'));
+      const firstOverflow = results.findIndex((row, rowIndex) => {
+        const nextRow = results[rowIndex + 1];
+        const bottom = nextRow ? nextRow.getBoundingClientRect().top : tableBottom;
+        return bottom > limit;
+      });
+      return [{ index, fittingRows: firstOverflow < 0 ? results.length - 1 : firstOverflow }];
     });
     if (!overflowingPages.length) {
       setLayout({ initial, pages, ready: true });
       return;
     }
-    const next = overflowingPages.reduceRight((plan, index) => splitReportPage(plan, index), pages);
+    const next = overflowingPages.reduceRight((plan, { index, fittingRows }) => splitReportPage(plan, index, fittingRows), pages);
     if (next === pages) {
       setLayout({ initial, pages, ready: true, overflow: true });
       return;
@@ -56,31 +65,22 @@ export default function ReportDocument({
 
   if (!report || !patient) return null;
 
-    const labPhones =
-    labProfile.phones && labProfile.phones.length
-      ? labProfile.phones.join(', ')
-      : DEFAULT_LAB_PROFILE.phones.join(', ');
-  const labEmail = labProfile.email || DEFAULT_LAB_PROFILE.email;
-  const labAddress = labProfile.address || DEFAULT_LAB_PROFILE.address;
-  const labRegNo =
-    labProfile.certificateNumber || DEFAULT_LAB_PROFILE.certificateNumber;
-  const signatory = labProfile.signatory || DEFAULT_LAB_PROFILE.signatory;
+  const labPhones = import.meta.env.VITE_REPORT_HEADER_PHONES?.trim() ||
+    (Array.isArray(labProfile?.phones) ? labProfile.phones.join(', ') : '');
+  const labEmail = labProfile?.email || '';
+  const labAddress = import.meta.env.VITE_REPORT_HEADER_ADDRESS?.trim() || labProfile?.address || '';
+  const labRegNo = String(labProfile?.certificateNumber || labProfile?.medicalCertificate || '').trim();
+  const labNameWords = String(labProfile?.name || 'Diagnostic Laboratory').trim().toUpperCase().split(/\s+/);
+  const signatory = labProfile?.signatory || {};
   const pathologistName =
     signatory.name ||
-    String(
-      labProfile.authorisedSignatory || DEFAULT_LAB_PROFILE.authorisedSignatory
-    ).split(',')[0];
-  const pathologistDegrees =
-    signatory.degrees || DEFAULT_LAB_PROFILE.signatory.degrees;
-  const technicians =
-    Array.isArray(labProfile.technicians) && labProfile.technicians.length
-      ? labProfile.technicians
-      : DEFAULT_LAB_PROFILE.technicians;
+    String(labProfile?.authorisedSignatory || '').split(',')[0];
+  const pathologistDegrees = signatory.degrees || '';
+  const technicians = Array.isArray(labProfile?.technicians) ? labProfile.technicians : [];
 
-  // Aradhya header: address split across "street" and "locality" lines
-  const addressParts = String(labAddress).split(',');
-  const addressLine1 = addressParts.slice(0, 2).join(',').trim();
-  const addressLine2 = addressParts.slice(2).join(',').trim();
+  const addressParts = String(labAddress).split(',').map((part) => part.trim()).filter(Boolean);
+  const addressLine1 = addressParts.slice(0, Math.max(1, addressParts.length - 1)).join(', ');
+  const addressLine2 = addressParts.length > 1 ? addressParts.at(-1) : '';
 
   const ageUnitShort = {
     years: 'Yrs',
@@ -103,7 +103,7 @@ export default function ReportDocument({
       className={`report-stack ${withoutLetterhead ? 'without-letterhead' : ''} ${pdfExport ? 'pdf-export' : ''}`}
     >
       {pages.map((chunk, index) => {
-        const last = index === pages.length - 1;
+        const lastInPanel = pages[index + 1]?.sectionIndex !== chunk.sectionIndex;
         const continued = index > 0 && pages[index - 1].sectionIndex === chunk.sectionIndex;
         const heading = chunk.title + (continued ? ' (Continued)' : '');
         return (
@@ -111,20 +111,24 @@ export default function ReportDocument({
             <div className="ar-report-watermark" aria-hidden="true" />
             <div className="ar-report-inner">
               <header className="ar-letterhead">
-                <div className="ar-reg">Reg. No. {labRegNo}</div>
-                <div className="ar-logo-box">
-                  <LetterheadLogo />
-                  <h1>
-                    <span>ARADHYA</span> DIAGNOSTIC
-                  </h1>
+                <div className="ar-letterhead-crest">
+                  {labRegNo && <div className="ar-reg">Reg.No {labRegNo}</div>}
+                  <LetterheadLogo labName={labProfile?.name} />
                 </div>
-                <div className="ar-address">
-                  <b>⌖ {addressLine1}</b>
-                  <br />
-                  {addressLine2}
-                  <br />☎ {labPhones}
-                  <br />✉ {labEmail}
-                </div>
+                <h1 className="ar-letterhead-name">
+                  {labNameWords.map((word, wordIndex) => (
+                    <React.Fragment key={wordIndex}>
+                      {wordIndex > 0 && ' '}
+                      <span><strong>{word.charAt(0)}</strong>{word.slice(1)}</span>
+                    </React.Fragment>
+                  ))}
+                </h1>
+                <address className="ar-address">
+                  {addressLine1 && <div><span aria-hidden="true">&#x2316; </span>{addressLine1}</div>}
+                  {addressLine2 && <div>{addressLine2}</div>}
+                  {labPhones && <div><span>Phone: </span>{labPhones}</div>}
+                  {labEmail && <div><span className="ar-letterhead-mail" aria-hidden="true">&#x2709; </span>{labEmail}</div>}
+                </address>
               </header>
               <section className="ar-patient-box">
                 <div>
@@ -185,6 +189,7 @@ export default function ReportDocument({
                     return (
                       <React.Fragment key={key}>
                         <tr
+                          data-result-row=""
                           data-report-item-id={continuation ? undefined : test.reportItemId}
                           className={flag ? 'out-of-range' : ''}
                         >
@@ -215,9 +220,9 @@ export default function ReportDocument({
                   })}
                 </tbody>
               </table>
-              {last && <div className="ar-end">End of Report</div>}
             </div>
             <footer className="ar-sign">
+              {lastInPanel && <div className="ar-end">End of Report</div>}
               <div className="ar-tech">
                 <div
                   className="technician-signature-space"
@@ -235,17 +240,19 @@ export default function ReportDocument({
                     <br />
                   </React.Fragment>
                 ))}
+                {/* <div>Collected Sample Received</div> */}
+                <div>Sample Processed and Reported at {labProfile?.name || 'Aradhya Diagnostic'}</div>
               </div>
               <div className="ar-path">
-                <DoctorSignature />
+                <DoctorSignature signatoryName={pathologistName || 'Authorised Signatory'} />
                 <b>Pathologist</b>
                 <br />
-                <span className="doctor-title">{pathologistName}</span>
-                <br />
+                {pathologistName && <strong className="doctor-title">{pathologistName}</strong>}
+                {pathologistName && pathologistDegrees && <br />}
                 {pathologistDegrees}
-                <div className="ar-verification">
+                {/* <div className="ar-verification">
                   Computer-generated report · Authorised signatory
-                </div>
+                </div> */}
               </div>
             </footer>
             <div className="ar-page-number">

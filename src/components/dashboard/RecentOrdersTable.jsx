@@ -4,9 +4,10 @@ import { patientName, formatDisplayDate } from '../../utils/helpers';
 import { LuChevronRight } from 'react-icons/lu';
 
 export default function RecentOrdersTable() {
-  const { data, setView, setPatientRecordId } = useApp();
+  const { data, dashboardStats, setView, setPatientRecordId } = useApp();
 
-  const recentReports = (data.reports || []).slice(-5).reverse();
+  const recentReports = (data.reports || []).slice(0, 5);
+  const totalReportsCount = dashboardStats?.metrics?.totalReports ?? (data.reports || []).length;
 
   if (recentReports.length === 0) return null;
 
@@ -26,7 +27,7 @@ export default function RecentOrdersTable() {
           onClick={() => setView('reports')}
           className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors border border-blue-100 cursor-pointer"
         >
-          <span>View All ({data.reports.length})</span>
+          <span>View All ({totalReportsCount})</span>
           <LuChevronRight className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -46,9 +47,13 @@ export default function RecentOrdersTable() {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {recentReports.map((report) => {
-              const patient = data.patients.find((p) => p.id === report.patientId);
-              const isPending = !report.results || Object.keys(report.results).length === 0;
-              const isReleased = Boolean(report.finalisedAt || report.released);
+              const patient =
+                data.patients.find(
+                  (p) => p.id === report.patientId || p.backendId === report.patientBackendId
+                ) || report.patientSnapshot;
+              const isReleased = report.status === 'Final' || Boolean(report.finalisedAt);
+              const isPending =
+                !isReleased && !(report.tests || []).some((t) => String(t.value || '').trim());
 
               return (
                 <tr
@@ -74,7 +79,9 @@ export default function RecentOrdersTable() {
                     )}
                   </td>
                   <td className="py-3 px-3 text-slate-600">
-                    {report.date || formatDisplayDate()}
+                    {report.registeredOn ||
+                      report.createdOn ||
+                      (report.createdAt ? formatDisplayDate(report.createdAt) : '—')}
                   </td>
                   <td className="py-3 px-3">
                     <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">

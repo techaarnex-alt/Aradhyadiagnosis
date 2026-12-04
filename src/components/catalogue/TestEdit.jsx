@@ -1,7 +1,6 @@
 import ParameterConfigPanel from './ParameterConfigPanel';
 import React, { useState, useEffect } from 'react';
 import { api } from '../../api';
-import { REQUIRED_CATEGORIES } from './CategoryNav';
 import { parameterDragHandle, parameterDropHandlers, reorderParameters } from './parameterOrder';
 import {
   LuArrowLeft,
@@ -17,10 +16,29 @@ import {
 export default function TestEdit({
   testId, // null if creating new
   category,
+  categories = [],
   onBack,
   onSaveSuccess,
   isNew = false,
 }) {
+  const [availableCategories, setAvailableCategories] = useState(
+    categories.map((c) => c.name || c).filter(Boolean)
+  );
+
+  useEffect(() => {
+    if (Array.isArray(categories) && categories.length > 0) {
+      setAvailableCategories(categories.map((c) => c.name || c).filter(Boolean));
+      return;
+    }
+    api
+      .getCatalogueCategories()
+      .then((res) => {
+        if (res?.categories?.length) {
+          setAvailableCategories(res.categories.map((c) => c.name).filter(Boolean));
+        }
+      })
+      .catch(() => {});
+  }, [categories]);
   const [formData, setFormData] = useState({
     name: '',
     shortName: '',
@@ -356,7 +374,12 @@ export default function TestEdit({
                 value={formData.category}
                 onChange={(e) => handleChange('category', e.target.value)}
               >
-                {REQUIRED_CATEGORIES.filter((c) => c !== 'All').map((cat) => (
+                {Array.from(
+                  new Set([
+                    ...availableCategories,
+                    ...(formData.category && formData.category !== 'All' ? [formData.category] : []),
+                  ])
+                ).map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>

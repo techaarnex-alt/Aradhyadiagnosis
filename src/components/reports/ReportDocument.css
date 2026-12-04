@@ -27,7 +27,7 @@
   position: absolute;
   z-index: 0;
   inset: 0;
-  background: url('/aradhya-logo.jpeg') center / cover no-repeat;
+  background: url('/aradhya-logo.jpeg') center center / 79% auto no-repeat;
   opacity: 0.055;
   pointer-events: none;
 }
@@ -39,67 +39,95 @@
 
 /* ---------- Letterhead ---------- */
 .ar-letterhead {
+  position: relative;
   display: grid;
-  grid-template-columns: 28mm minmax(72mm, 1fr) 55mm;
-  column-gap: 3mm;
+  grid-template-columns: 22% 45% 33%;
+  align-items: start;
+  height: 42mm;
+  margin: -9mm -12mm 0;
+  overflow: hidden;
+  color: #192525;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.ar-letterhead::before {
+  position: absolute;
+  top: 24mm;
+  right: 0;
+  left: 20%;
+  height: 0.8mm;
+  content: '';
+  background: #264f42;
+}
+
+.ar-letterhead-crest {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  min-height: 30mm;
-  padding: 0 0 8px;
-  border-bottom: 3px solid #326c44;
+  height: 42mm;
+  padding: 7mm 4mm 0 2mm;
+  box-sizing: border-box;
+}
+
+.ar-letterhead-crest::before {
+  position: absolute;
+  z-index: -1;
+  top: -29mm;
+  right: 0;
+  width: 66mm;
+  height: 68mm;
+  border: 0.7mm solid #963f41;
+  border-radius: 50%;
+  content: '';
+  background: #fff;
+  box-shadow: 0.35mm 0.35mm 0 #264f42;
 }
 
 .ar-reg {
-  align-self: start;
-  padding: 5px 0;
-  font: 700 8.5px Arial, sans-serif;
-  letter-spacing: 0.02em;
+  font: 700 10px/1.1 Arial, sans-serif;
   white-space: nowrap;
-  color: #405a48;
 }
 
-.ar-logo-box {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
+.ar-letterhead-crest .letterhead-logo {
+  display: block;
+  width: 32mm;
+  height: 23mm;
+  border-radius: 70%;
+  object-fit: fill;
 }
 
-.ar-logo-box .letterhead-logo {
-  width: 43px;
-  height: 43px;
-  flex: 0 0 43px;
-  object-fit: contain;
-}
-
-.ar-logo-box h1 {
-  flex: 0 0 auto;
-  margin: 0;
-  font-family: Arial, sans-serif;
-  font-size: 22px; /* lab name: Arial bold 20-24px */
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: 1px;
+.ar-letterhead-name {
+  width: 131%;
+  margin: 7mm 0 0 1mm;
+  transform: scaleX(0.76);
+  transform-origin: left center;
+  font: 900 35px/1 Impact, "Arial Narrow", Arial, sans-serif;
   white-space: nowrap;
-  color: #316d43;
+  color: #a24143;
 }
 
-.ar-logo-box h1 span {
-  color: #f07d0a;
+.ar-letterhead-name strong {
+  font-size: 1.26em;
+  font-weight: inherit;
+  color: #264f42;
 }
 
 .ar-address {
   min-width: 0;
+  padding: 4mm 3mm 0 0;
   text-align: right;
-  font-family: Arial, sans-serif;
-  font-size: 8.5px;
-  line-height: 1.52;
-  color: #3a4b3f;
+  font: normal 700 10px/1.12 Arial, sans-serif;
+  overflow-wrap: anywhere;
 }
 
-.ar-address b {
-  font-size: 9px;
-  color: #173d22;
+.ar-address > div:nth-last-child(-n+2) {
+  margin-top: 1px;
 }
+
+.ar-letterhead-mail { color: #a24143; }
 
 /* ---------- Report banner ---------- */
 .ar-report-banner {
@@ -212,13 +240,9 @@
 }
 
 .ar-report-table td {
-  padding: 8px 8px;
+  padding: 2px 8px;
   border: 0;
   vertical-align: top;
-}
-
-.ar-report-table tbody tr:not(.ar-department-row):nth-child(even) {
-  background: rgba(244, 249, 247, 0.62);
 }
 
 .ar-report-table .test-name {
@@ -303,7 +327,8 @@
 }
 
 .ar-end {
-  margin: 13px 0 2px;
+  grid-column: 1 / -1;
+  margin: 0 0 6px;
   color: #607570;
   font: 700 8px Arial, sans-serif;
   letter-spacing: 0.13em;
@@ -315,7 +340,7 @@
 .ar-end::after {
   content: '';
   display: inline-block;
-  width: 25%;
+  width: 16%;
   margin: 0 8px;
   border-top: 1px dotted #a1b9a8;
   vertical-align: middle;
@@ -330,10 +355,9 @@
   bottom: 10mm;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 30px;
+  column-gap: 30px;
   align-items: end;
   padding-top: 8px;
-  border-top: 1px solid #b9ccbf;
   font-family: Arial, sans-serif;
   font-size: 10px; /* footer: Arial 8px */
   line-height: 1.4;
@@ -376,7 +400,8 @@
 }
 
 .ar-path .doctor-title {
-  font-size: 8px;
+  font-size: 10px;
+  font-weight: 700;
 }
 
 .ar-verification {
@@ -390,22 +415,22 @@
 .ar-page-number {
   position: absolute;
   z-index: 2;
-  right: 12mm;
+  left: 50%;
+  transform: translateX(-50%);
   bottom: 4mm;
   font: 400 9px Arial, sans-serif; /* page number */
   color: #8aa19b;
 }
 
 /* ---------- Print on pre-printed letterhead paper ---------- */
-/* Header and banner are removed and the report starts at the top;
-   the watermark and footer stay. */
+/* Leave room for the pre-printed header. */
 .without-letterhead .ar-letterhead,
 .without-letterhead .ar-report-banner {
   display: none;
 }
 
 .without-letterhead .ar-report-page {
-  padding-top: 18mm;
+  padding-top: 44mm;
 }
 
 .without-letterhead .ar-patient-box {
@@ -426,12 +451,23 @@
   font-size: 13px;
 }
 
-@page {
+@page aradhya-report {
   size: A4 portrait;
-  margin: 0mm !important;
+  margin: 0;
 }
 
 @media print {
+  html:has(.preview-container .report-stack),
+  body:has(.preview-container .report-stack),
+  body:has(.preview-container .report-stack) :is(#root, .app-shell, .workspace, .workspace-content, .workspace-main, .preview-container) {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
 
   .preview-head,
   header.preview-head,
@@ -451,16 +487,20 @@
     box-shadow: none !important;
   }
 
-  .report-stack {
+  .preview-container .report-stack {
+    page: aradhya-report;
+    box-sizing: border-box !important;
     margin: 0 auto !important;
-    width: 210mm !important;
+    width: 100% !important;
+    max-width: 210mm !important;
     padding: 0 !important;
     box-shadow: none !important;
     transform: none !important;
   }
 
-  .ar-report-page {
-    width: 210mm !important;
+  .preview-container .ar-report-page {
+    width: 100% !important;
+    max-width: 210mm !important;
     height: 297mm !important;
     margin: 0 auto !important;
     border: 0;
