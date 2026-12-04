@@ -2,20 +2,6 @@ import React from 'react';
 import { LuSlidersHorizontal } from 'react-icons/lu';
 import TestCategoryIcon from '../common/TestCategoryIcon';
 
-export const REQUIRED_CATEGORIES = [
-  'All',
-  'Haematology',
-  'Biochemistry',
-  'Serology & Immunology',
-  'Clinical Pathology',
-  'Cytology',
-  'Microbiology',
-  'Endocrinology',
-  'Histopathology',
-  'Others',
-  'Miscellaneous',
-];
-
 export default function CategoryNav({
   categories = [],
   selectedCategory = 'All',
@@ -23,7 +9,6 @@ export default function CategoryNav({
   onOpenCategoryReorder,
   totals = {},
 }) {
-  // Map category data by normalized name
   const categoryMap = React.useMemo(() => {
     const map = {};
     categories.forEach((cat) => {
@@ -32,11 +17,18 @@ export default function CategoryNav({
     return map;
   }, [categories]);
 
+  const orderedCategoryNames = React.useMemo(() => {
+    const sorted = [...categories]
+      .sort((a, b) => (a.order ?? 999) - (b.order ?? 999))
+      .map((cat) => cat.name);
+    return ['All', ...sorted];
+  }, [categories]);
+
   return (
     <div className="catalogue-category-nav-wrapper">
       <div className="catalogue-category-bar" role="tablist" aria-label="Test categories navigation">
         <div className="catalogue-category-scroll">
-          {REQUIRED_CATEGORIES.map((catName) => {
+          {orderedCategoryNames.map((catName) => {
             const isActive = selectedCategory === catName;
             const catData = categoryMap[catName];
 

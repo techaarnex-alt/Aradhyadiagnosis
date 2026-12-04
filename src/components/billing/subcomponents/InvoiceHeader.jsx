@@ -30,7 +30,7 @@ export default function InvoiceHeader({
           <div className="w-14 h-14 rounded-full overflow-hidden border border-gray-200 flex-shrink-0 bg-white">
             <img
               src="/aradhya-logo.jpeg"
-              alt={labName || 'Aradhya Diagnostic'}
+              alt={labName || 'Laboratory'}
               className="w-full h-full object-cover"
               onError={(e) => {
                 e.currentTarget.src = `${import.meta.env.BASE_URL}aradhya-logo.jpeg`;
@@ -39,14 +39,18 @@ export default function InvoiceHeader({
           </div>
           <div>
             <h1 className="text-base font-extrabold text-blue-900 leading-tight">
-              {labName || 'ARADHYA DIAGNOSTIC'}
+              {labName || ''}
             </h1>
-            <p className="text-[11px] text-gray-600 leading-snug">
-              {labAddress || 'Khasra No. 1441, Near Sheetla Mata Mandir, Opp. Vinayak Hospital, Bijnaur, Lucknow – 226002'}
-            </p>
-            <p className="text-[10px] text-gray-500 font-medium">
-              {labPhones || '+91-9621204754, +91-9140091585'} · {labEmail || 'aradhyadiagnostic@gmail.com'}
-            </p>
+            {labAddress && (
+              <p className="text-[11px] text-gray-600 leading-snug">
+                {labAddress}
+              </p>
+            )}
+            {(labPhones || labEmail) && (
+              <p className="text-[10px] text-gray-500 font-medium">
+                {[labPhones, labEmail].filter(Boolean).join(' · ')}
+              </p>
+            )}
           </div>
         </div>
 

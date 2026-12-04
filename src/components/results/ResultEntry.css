@@ -261,36 +261,6 @@
   text-align: center;
 }
 
-.row-arrow-buttons {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.row-arrow-btn {
-  background: none;
-  border: none;
-  padding: 1px;
-  color: #648b70;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  line-height: 1;
-  border-radius: 2px;
-}
-
-.row-arrow-btn:hover:not(:disabled) {
-  color: #0a2f15;
-  background: #cbe1d2;
-}
-
-.row-arrow-btn:disabled {
-  opacity: 0.25;
-  cursor: not-allowed;
-}
-
 .result-row.is-dragging {
   opacity: 0.4;
   background: #f2fcf5 !important;

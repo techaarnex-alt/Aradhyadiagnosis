@@ -1,21 +1,20 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
-import { DEFAULT_USER } from '../../constants';
+import { useApp, mapLabProfile } from '../../context/AppContext';
 import { api } from '../../api';
 import './Profile.css';
 
 export default function Profile() {
   const { currentUser, setCurrentUser, labProfile, setLabProfile, setNotice } =
     useApp();
-  const profileUser = currentUser || DEFAULT_USER;
-  const lab = profileUser.laboratory || labProfile;
+  const profileUser = currentUser || {};
+  const lab = profileUser.laboratory || labProfile || {};
   const phones =
     lab.phones && lab.phones.length
       ? lab.phones.join(' · ')
-      : (labProfile.phones || []).join(' · ');
+      : (labProfile?.phones || []).join(' · ') || '—';
   const roleDisplay = profileUser.role
     ? profileUser.role.charAt(0).toUpperCase() + profileUser.role.slice(1)
-    : 'Administrator';
+    : '—';
 
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -85,25 +84,19 @@ export default function Profile() {
 
       if (res) {
         const updatedUser = {
-          ...(currentUser || DEFAULT_USER),
+          ...(currentUser || {}),
           ...res,
           laboratory: {
-            ...((currentUser || DEFAULT_USER).laboratory || {}),
+            ...(currentUser?.laboratory || {}),
             ...(res.laboratory || {}),
           },
         };
         if (setCurrentUser) {
           setCurrentUser(updatedUser);
         }
-        try {
-          sessionStorage.setItem('aradhya-diagnostic-user', JSON.stringify(updatedUser));
-        } catch {}
 
         if (res.laboratory && setLabProfile) {
-          setLabProfile((prev) => ({
-            ...prev,
-            ...res.laboratory,
-          }));
+          setLabProfile(mapLabProfile(res.laboratory));
         }
       }
 
@@ -285,7 +278,7 @@ export default function Profile() {
                   name="authorisedSignatory"
                   value={formData.authorisedSignatory}
                   onChange={handleInputChange}
-                  placeholder="Dr. Priyanshi, MBBS, MD (Pathology)"
+                  placeholder="Enter authorised signatory name & degrees"
                 />
               </div>
             </div>
@@ -322,7 +315,7 @@ export default function Profile() {
             <div className="profile-detail-row">
               <span className="profile-detail-label">Username:</span>
               <span className="profile-detail-value">
-                {profileUser.username || 'admin'}
+                {profileUser.username || '—'}
               </span>
             </div>
             <div className="profile-detail-row">
@@ -332,7 +325,7 @@ export default function Profile() {
             <div className="profile-detail-row">
               <span className="profile-detail-label">Email:</span>
               <span className="profile-detail-value">
-                {profileUser.email || 'aradhyadiagnostic@gmail.com'}
+                {profileUser.email || '—'}
               </span>
             </div>
             <div className="profile-detail-row">
@@ -342,52 +335,53 @@ export default function Profile() {
             <div className="profile-detail-row">
               <span className="profile-detail-label">Address:</span>
               <span className="profile-detail-value profile-address-val">
-                <span className="profile-flag-icon" role="img" aria-label="India">
-                  🇮🇳
-                </span>
-                <span>{lab.address || labProfile.address}</span>
+                <span>{lab.address || labProfile?.address || '—'}</span>
               </span>
             </div>
             <div className="profile-detail-row">
               <span className="profile-detail-label">Laboratory name:</span>
               <span className="profile-detail-value">
-                {lab.name || labProfile.name}
+                {lab.name || labProfile?.name || '—'}
               </span>
             </div>
             <div className="profile-detail-row">
               <span className="profile-detail-label">Medical establishment:</span>
               <span className="profile-detail-value">
-                {lab.name || labProfile.name}
+                {lab.name || labProfile?.name || '—'}
               </span>
             </div>
             <div className="profile-detail-row">
               <span className="profile-detail-label">Lab Code:</span>
-              <span className="profile-detail-value">{lab.code || 'AD'}</span>
+              <span className="profile-detail-value">{lab.code || labProfile?.code || '—'}</span>
             </div>
             <div className="profile-detail-row">
               <span className="profile-detail-label">Registration number:</span>
               <span className="profile-detail-value">
                 {lab.medicalCertificate ||
-                  labProfile.certificateNumber ||
-                  'RMEE2227214'}
+                  labProfile?.certificateNumber ||
+                  '—'}
               </span>
             </div>
             <div className="profile-detail-row">
               <span className="profile-detail-label">Authorised Signatory:</span>
               <span className="profile-detail-value">
-                {lab.authorisedSignatory || labProfile.authorisedSignatory}
+                {lab.authorisedSignatory || labProfile?.authorisedSignatory || '—'}
               </span>
             </div>
             <div className="profile-detail-row">
               <span className="profile-detail-label">Certificate validity:</span>
               <span className="profile-detail-value">
-                {lab.registrationDetails || labProfile.registrationAuthority}
+                {lab.registrationDetails || labProfile?.registrationAuthority || '—'}
               </span>
             </div>
             <div className="profile-detail-row">
               <span className="profile-detail-label">Laboratory services:</span>
               <span className="profile-detail-value">
-                {lab.services || labProfile.services}
+                {Array.isArray(lab.services) && lab.services.length
+                  ? lab.services.join(', ')
+                  : Array.isArray(labProfile?.services) && labProfile.services.length
+                  ? labProfile.services.join(', ')
+                  : (typeof lab.services === 'string' && lab.services) || '—'}
               </span>
             </div>
             <div className="profile-detail-row">

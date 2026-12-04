@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { DEFAULT_USER, LOCAL_AUTH } from '../../constants';
 import { api } from '../../api';
 import { EyeIcon } from '../common/Icons';
 import './Settings.css';
 
 export default function Settings() {
   const { currentUser, setNotice, setView } = useApp();
-  const profileUser = currentUser || DEFAULT_USER;
+  const profileUser = currentUser || {};
 
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -71,21 +70,11 @@ export default function Settings() {
 
     setLoading(true);
     try {
-      if (localStorage.getItem(LOCAL_AUTH.modeKey) === 'local') {
-        const current =
-          localStorage.getItem(LOCAL_AUTH.passwordKey) ||
-          LOCAL_AUTH.defaultPassword;
-        if (oldPassword !== current) {
-          throw new Error('The current password is incorrect.');
-        }
-        localStorage.setItem(LOCAL_AUTH.passwordKey, newPassword);
-      } else {
-        await api.resetPassword({
-          oldPassword: oldPassword.trim(),
-          newPassword,
-          confirmPassword,
-        });
-      }
+      await api.resetPassword({
+        oldPassword: oldPassword.trim(),
+        newPassword,
+        confirmPassword,
+      });
 
       setLocalNotice({
         type: 'success',

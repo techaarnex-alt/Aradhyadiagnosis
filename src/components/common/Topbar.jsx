@@ -7,7 +7,7 @@ import UserProfileMenu from './UserProfileMenu';
 import './Topbar.css';
 
 export default function Topbar() {
-  const { view, setView, toggleSidebar, sidebarCollapsed } = useApp();
+  const { view, setView, labProfile } = useApp();
 
   const viewTitles = {
     dashboard: 'Dashboard Overview',
@@ -26,7 +26,7 @@ export default function Topbar() {
     setting: 'System Settings',
   };
 
-  const title = viewTitles[view] || 'Aradhya Diagnostic Laboratory';
+  const title = viewTitles[view] || labProfile?.name || 'Laboratory Portal';
 
   return (
     <header className="app-topbar">

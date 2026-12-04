@@ -1,52 +1,173 @@
-import { localCatalogue, isLocalCatalogueMode } from './utils/localCatalogue';
-
 const API_BASE = '/api/v1';
 
-// Catalogue calls go to the backend. When the app is used without one (frontend-only
-// sign-in, or the backend cannot be reached) the built-in Aradhya catalogue answers.
-const catalogueCall = async (remote, local) => {
-  if (isLocalCatalogueMode()) return local();
-  try {
-    return await remote();
-  } catch (err) {
-    if (err && err.status && err.status < 500 && err.status !== 404) throw err;
-    return local();
-  }
-};
-
-const getAuthHeaders = () => {
-  const token =
-    localStorage.getItem('aradhya-diagnostic-token') ||
-    sessionStorage.getItem('aradhya-diagnostic-token');
-  return {
-    'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
-  };
-};
-
-const handleResponse = async (res) => {
+async function handleResponse(res) {
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const errorMsg = json.message || json.error?.message || 'Request failed';
-    const err = new Error(errorMsg);
+    const err = new Error(json.message || res.statusText || 'API request failed');
     err.status = res.status;
-    err.error = json.error;
+    err.code = json.error?.code;
+    err.details = json.error?.details;
     throw err;
   }
-  if (json.data && typeof json.data === 'object') {
-    json.data._apiMessage = json.message || 'Operation successful';
-    json.data._success = json.success;
-  }
   return json.data;
-};
+}
 
 async function request(path, method = 'GET', body, signal) {
-  return handleResponse(await fetch(API_BASE + path, {
-    method, headers: getAuthHeaders(), signal,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  }));
+  const headers = { 'Content-Type': 'application/json' };
+  const options = {
+    method,
+    headers,
+    credentials: 'include',
+    cache: 'no-store',
+    ...(signal ? { signal } : {}),
+  };
+  if (body !== undefined && method !== 'GET' && method !== 'HEAD') {
+    options.body = JSON.stringify(body);
+  }
+  return handleResponse(await fetch(API_BASE + path, options));
 }
+
+function buildQuery(params = {}) {
+  const entries = Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== '');
+  if (!entries.length) return '';
+  return '?' + new URLSearchParams(entries).toString();
+}
+
 export const api = {
+  // Public laboratory & metadata bootstrap
+  getLaboratory() {
+    return request('/laboratory');
+  },
+  updateLaboratory(payload) {
+    return request('/laboratory', 'PATCH', payload);
+  },
+  getMetadata() {
+    return request('/metadata');
+  },
+
+  // Auth
+  login(identifier, password) {
+    const isEmail = identifier && identifier.includes('@');
+    const body = isEmail ? { email: identifier, password } : { username: identifier, password };
+    return request('/auth/login', 'POST', body);
+  },
+  getMe() {
+    return request('/me');
+  },
+  updateProfile(payload) {
+    return request('/auth/profile', 'PUT', payload);
+  },
+  logout() {
+    return request('/auth/logout', 'POST');
+  },
+  forgetPassword(payload) {
+    return request('/auth/forget-password', 'POST', payload);
+  },
+  resetPassword(payload) {
+    return request('/auth/password-reset', 'POST', payload);
+  },
+
+  // Dashboard
+  getDashboardStats() {
+    return request('/dashboard/stats');
+  },
+  getReportReadyNotifications(signal) {
+    return request('/dashboard/report-notifications', 'GET', undefined, signal);
+  },
+
+  // Patients
+  async getPatients(params = {}) {
+    const data = await request('/patients' + buildQuery(params));
+    return Array.isArray(data) ? data : (data?.patients || []);
+  },
+  getPatientsPage(params = {}) {
+    return request('/patients' + buildQuery(params));
+  },
+  createPatient(payload) {
+    return request('/patients', 'POST', payload);
+  },
+  getPatient(id) {
+    return request(`/patients/${encodeURIComponent(id)}`);
+  },
+  updatePatient(id, payload) {
+    return request(`/patients/${encodeURIComponent(id)}`, 'PATCH', payload);
+  },
+
+  // Doctors
+  async getDoctors(params = {}) {
+    const data = await request('/doctors' + buildQuery(params));
+    return Array.isArray(data) ? data : (data?.doctors || []);
+  },
+  createDoctor(payload) {
+    return request('/doctors', 'POST', payload);
+  },
+  updateDoctor(id, payload) {
+    return request(`/doctors/${encodeURIComponent(id)}`, 'PATCH', payload);
+  },
+  getDoctorEarnings(id, params = {}) {
+    return request(`/doctors/${encodeURIComponent(id)}/earnings` + buildQuery(params));
+  },
+
+  // Standalone Tests
+  async getTests(params = {}) {
+    const data = await request('/tests' + buildQuery(params));
+    return Array.isArray(data) ? data : (data?.tests || []);
+  },
+  createTest(payload) {
+    return request('/tests', 'POST', payload);
+  },
+  updateTest(id, payload) {
+    return request(`/tests/${encodeURIComponent(id)}`, 'PATCH', payload);
+  },
+  deleteTest(id) {
+    return request(`/tests/${encodeURIComponent(id)}`, 'DELETE');
+  },
+
+  // Test Groups
+  getTestGroups() {
+    return request('/test-groups');
+  },
+  createTestGroup(payload) {
+    return request('/test-groups', 'POST', payload);
+  },
+
+  // Reports & Results
+  async getReports(params = {}) {
+    const data = await request('/reports' + buildQuery(params));
+    return Array.isArray(data) ? data : (data?.reports || []);
+  },
+  getReportsPage(params = {}) {
+    return request('/reports' + buildQuery(params));
+  },
+  getReport(id) {
+    return request(`/reports/${encodeURIComponent(id)}`);
+  },
+  createReport(payload) {
+    return request('/reports', 'POST', payload);
+  },
+  updateReport(id, payload) {
+    return request(`/reports/${encodeURIComponent(id)}`, 'PATCH', payload);
+  },
+  saveResults(reportId, items, expectedVersion) {
+    return request(`/reports/${encodeURIComponent(reportId)}/results`, 'PATCH', { items, expectedVersion });
+  },
+  finalizeReport(reportId, payload = {}) {
+    return request(`/reports/${encodeURIComponent(reportId)}/finalize`, 'POST', payload);
+  },
+  reopenReport(reportId, reason) {
+    return request(`/reports/${encodeURIComponent(reportId)}/reopen`, 'POST', { reason });
+  },
+  reorderReportItems(reportId, orderedItemIds) {
+    return request(`/reports/${encodeURIComponent(reportId)}/reorder`, 'PUT', { orderedItemIds });
+  },
+  requestReportDocument(reportId, withLetterhead = true) {
+    return request(`/reports/${encodeURIComponent(reportId)}/documents`, 'POST', { withLetterhead });
+  },
+  downloadDocument(docId) {
+    return request(`/documents/${encodeURIComponent(docId)}/download`);
+  },
+
+  // Clinical Formulas & Parameter Configuration
   resultOptionTemplates() {
     return request('/result-option-templates');
   },
@@ -54,513 +175,99 @@ export const api = {
     return request('/formulas' + path, method, body);
   },
   dependencyCandidates(testId, parameterId, formulaId, version, variable, search, signal) {
-    const query = new URLSearchParams({ formulaId, version, variable, search });
-    return request('/test-catalogue/tests/' + encodeURIComponent(testId) + '/parameters/' +
-      encodeURIComponent(parameterId) + '/dependency-candidates?' + query, 'GET', undefined, signal);
+    const query = new URLSearchParams({
+      formulaId,
+      version: String(version),
+      variable,
+      search: search || '',
+    }).toString();
+    return request(
+      `/test-catalogue/tests/${encodeURIComponent(testId)}/parameters/${encodeURIComponent(parameterId)}/dependency-candidates?${query}`,
+      'GET',
+      undefined,
+      signal
+    );
   },
   saveCalculationInputs(reportId, data) {
-    return request('/reports/' + encodeURIComponent(reportId) + '/results/calculation-inputs', 'PATCH', data);
+    return request(`/reports/${encodeURIComponent(reportId)}/results/calculation-inputs`, 'PATCH', data);
   },
   parameterConfig(testId, paramId, action = 'result-config', method, body) {
-    return request('/test-catalogue/tests/' + encodeURIComponent(testId) +
-      '/parameters/' + encodeURIComponent(paramId) + '/' + action, method, body);
+    return request(
+      `/test-catalogue/tests/${encodeURIComponent(testId)}/parameters/${encodeURIComponent(paramId)}/${action}`,
+      method,
+      body
+    );
   },
   reportFormulaPreviews(id, signal) {
-    return request('/reports/' + encodeURIComponent(id) + '/results/formula-previews', 'GET', undefined, signal);
+    return request(`/reports/${encodeURIComponent(id)}/results/formula-previews`, 'GET', undefined, signal);
   },
   applyApprovedFormulas(id, expectedVersion) {
-    return request('/reports/' + encodeURIComponent(id) + '/results/apply-approved-formulas', 'POST', { expectedVersion });
+    return request(`/reports/${encodeURIComponent(id)}/results/apply-approved-formulas`, 'POST', { expectedVersion });
   },
   previewReportResults(id, items, signal) {
-    return request('/reports/' + encodeURIComponent(id) + '/results/preview', 'POST', { items }, signal);
-  },
-  async getReportReadyNotifications(signal) {
-    const res = await fetch(`${API_BASE}/dashboard/report-notifications`, {
-      headers: getAuthHeaders(),
-      cache: 'no-store',
-      signal,
-    });
-    return handleResponse(res);
+    return request(`/reports/${encodeURIComponent(id)}/results/preview`, 'POST', { items }, signal);
   },
 
-  async login(identifier, password) {
-    const clean = String(identifier || '').trim();
-    const isEmail = clean.includes('@');
-    const body = isEmail ? { email: clean, username: clean, password } : { username: clean, password };
-    const res = await fetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const data = await handleResponse(res);
-    if (data.token) {
-      localStorage.setItem('aradhya-diagnostic-token', data.token);
-      localStorage.setItem('aradhya-diagnostic-session', 'active');
-      localStorage.setItem('aradhya-diagnostic-user', JSON.stringify(data.user));
-      sessionStorage.setItem('aradhya-diagnostic-token', data.token);
-      sessionStorage.setItem('aradhya-diagnostic-session', 'active');
-      sessionStorage.setItem('aradhya-diagnostic-user', JSON.stringify(data.user));
-    }
-    return data;
-  },
-
-  async getMe() {
-    const res = await fetch(`${API_BASE}/me`, {
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
-  },
-
-  async updateProfile(payload) {
-    const res = await fetch(`${API_BASE}/auth/profile`, {
-      method: 'PUT',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    return handleResponse(res);
-  },
-
-  async logout() {
-    try {
-      await fetch(`${API_BASE}/auth/logout`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-      }).catch(() => {});
-    } catch (_) {
-      // Backend logout network failure shouldn't block local cleanup
-    } finally {
-      // Remove everything from localStorage (including token) and sessionStorage
-      try {
-        localStorage.clear();
-      } catch (_) {}
-      try {
-        sessionStorage.clear();
-      } catch (_) {}
-    }
-  },
-
-  async forgetPassword(payload) {
-    const body = typeof payload === 'string' ? { email: payload } : payload;
-    const res = await fetch(`${API_BASE}/auth/forget-password`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    return handleResponse(res);
-  },
-
-  async resetPassword(payload) {
-    const res = await fetch(`${API_BASE}/auth/password-reset`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    return handleResponse(res);
-  },
-
-  async getPatients(params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const res = await fetch(`${API_BASE}/patients?${query}`, {
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
-  },
-
-  async createPatient(payload) {
-    const res = await fetch(`${API_BASE}/patients`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    return handleResponse(res);
-  },
-
-  async getPatient(id) {
-    const res = await fetch(`${API_BASE}/patients/${encodeURIComponent(id)}`, {
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
-  },
-
-  async updatePatient(id, payload) {
-    const res = await fetch(`${API_BASE}/patients/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    return handleResponse(res);
-  },
-
-  async getDoctors() {
-    const res = await fetch(`${API_BASE}/doctors?limit=100`, {
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
-  },
-
-  async createDoctor(payload) {
-    const res = await fetch(`${API_BASE}/doctors`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    return handleResponse(res);
-  },
-
-  async updateDoctor(id, payload) {
-    const res = await fetch(`${API_BASE}/doctors/${id}`, {
-      method: 'PATCH',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    return handleResponse(res);
-  },
-
-  async getDoctorEarnings(id, params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const res = await fetch(`${API_BASE}/doctors/${id}/earnings?${query}`, {
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
-  },
-
-  async getTests(params = {}) {
-    return catalogueCall(
-      async () => {
-      const query = new URLSearchParams({ limit: 1500, ...params }).toString();
-      const res = await fetch(`${API_BASE}/tests?${query}`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse(res);
-      },
-      () => localCatalogue.tests()
-    );
-  },
-
-  async createTest(payload) {
-    const res = await fetch(`${API_BASE}/tests`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    return handleResponse(res);
-  },
-
-  async updateTest(id, payload) {
-    const res = await fetch(`${API_BASE}/tests/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    return handleResponse(res);
-  },
-
-  async deleteTest(id) {
-    const res = await fetch(`${API_BASE}/tests/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
-  },
-
-  async getReports(params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const res = await fetch(`${API_BASE}/reports?${query}`, {
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
-  },
-
-  async getReport(id) {
-    const res = await fetch(`${API_BASE}/reports/${id}`, {
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
-  },
-
-  async createReport(payload) {
-    const res = await fetch(`${API_BASE}/reports`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    return handleResponse(res);
-  },
-
-  async updateReport(id, payload) {
-    const res = await fetch(`${API_BASE}/reports/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    return handleResponse(res);
-  },
-
-  async saveResults(reportId, items, expectedVersion) {
-    const res = await fetch(`${API_BASE}/reports/${reportId}/results`, {
-      method: 'PATCH',
-      headers: getAuthHeaders(),
-      body: JSON.stringify({ items, expectedVersion }),
-    });
-    return handleResponse(res);
-  },
-
-  async finalizeReport(reportId, payload) {
-    const body = Array.isArray(payload) ? { items: payload } : payload;
-    const res = await fetch(`${API_BASE}/reports/${encodeURIComponent(reportId)}/finalize`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(body),
-    });
-    return handleResponse(res);
-  },
-
-  async reopenReport(reportId, reason) {
-    const res = await fetch(`${API_BASE}/reports/${reportId}/reopen`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify({ reason }),
-    });
-    return handleResponse(res);
-  },
-
-  async reorderReportItems(reportId, orderedItemIds) {
-    const res = await fetch(`${API_BASE}/reports/${encodeURIComponent(reportId)}/reorder`, {
-      method: 'PUT',
-      headers: getAuthHeaders(),
-      body: JSON.stringify({ orderedItemIds }),
-    });
-    return handleResponse(res);
-  },
-
+  // Invoices & Billing
   async getInvoices(params = {}) {
-    const query = new URLSearchParams(params).toString();
-    const res = await fetch(`${API_BASE}/invoices${query ? `?${query}` : '?limit=100'}`, {
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
+    const data = await request('/invoices' + buildQuery(params));
+    return Array.isArray(data) ? data : (data?.invoices || []);
+  },
+  getInvoicesPage(params = {}) {
+    return request('/invoices' + buildQuery(params));
+  },
+  createInvoice(payload) {
+    return request('/invoices', 'POST', payload);
+  },
+  recordPayment(invoiceId, payload) {
+    return request(`/invoices/${encodeURIComponent(invoiceId)}/payments`, 'POST', payload);
+  },
+  getBillingSummary(params = {}) {
+    return request('/billing/summary' + buildQuery(params));
   },
 
-  async recordPayment(invoiceId, payload) {
-    const res = await fetch(`${API_BASE}/invoices/${invoiceId}/payments`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    return handleResponse(res);
+  // Category-wise 3-level Test Catalogue Management
+  getCatalogueCategories() {
+    return request('/test-catalogue/categories');
   },
-
-  async getBillingSummary() {
-    const res = await fetch(`${API_BASE}/billing/summary`, {
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
+  getCatalogueTests(category = 'All', params = {}) {
+    const query = new URLSearchParams({
+      limit: String(params.limit ?? 0),
+      ...(params.page ? { page: String(params.page) } : {}),
+      ...(params.search ? { search: params.search } : {}),
+      ...(params.testType ? { testType: params.testType } : {}),
+      ...(params.status ? { status: params.status } : {}),
+    }).toString();
+    return request(`/test-catalogue/categories/${encodeURIComponent(category)}/tests?${query}`);
   },
-
-  async getDashboardStats() {
-    const res = await fetch(`${API_BASE}/dashboard/stats`, {
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
+  getCatalogueTest(testId) {
+    return request(`/test-catalogue/tests/${encodeURIComponent(testId)}`);
   },
-
-
-  async getTestGroups() {
-    return catalogueCall(
-      async () => {
-      const res = await fetch(`${API_BASE}/test-groups`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse(res);
-      },
-      () => localCatalogue.groups()
-    );
+  createCatalogueTest(category, payload) {
+    return request(`/test-catalogue/categories/${encodeURIComponent(category)}/tests`, 'POST', payload);
   },
-
-  async getLaboratory() {
-    const res = await fetch(`${API_BASE}/laboratory`, {
-      headers: getAuthHeaders(),
-    });
-    return handleResponse(res);
+  updateCatalogueTest(testId, payload) {
+    return request(`/test-catalogue/tests/${encodeURIComponent(testId)}`, 'PUT', payload);
   },
-
-  async updateLaboratory(payload) {
-    const res = await fetch(`${API_BASE}/laboratory`, {
-      method: 'PATCH',
-      headers: getAuthHeaders(),
-      body: JSON.stringify(payload),
-    });
-    return handleResponse(res);
+  deleteCatalogueTest(testId) {
+    return request(`/test-catalogue/tests/${encodeURIComponent(testId)}`, 'DELETE');
   },
-
-  // Nested Test Catalogue API
-  async getCatalogueCategories() {
-    return catalogueCall(
-      async () => {
-      const res = await fetch(`${API_BASE}/test-catalogue/categories`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse(res);
-      },
-      () => localCatalogue.categories()
-    );
+  reorderCatalogueCategories(orderedCategoryNames) {
+    return request('/test-catalogue/categories/reorder', 'PUT', { orderedCategoryNames });
   },
-
-  async getCatalogueTests(category = 'All', params = {}) {
-    return catalogueCall(
-      async () => {
-      const query = new URLSearchParams(params).toString();
-      const cat = encodeURIComponent(category || 'All');
-      const res = await fetch(`${API_BASE}/test-catalogue/categories/${cat}/tests?${query}`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse(res);
-      },
-      () => localCatalogue.list(category, params)
-    );
+  reorderCategoryTests(category, orderedTestIds) {
+    return request(`/test-catalogue/categories/${encodeURIComponent(category)}/reorder`, 'PUT', { orderedTestIds });
   },
-
-  async getCatalogueTest(testId) {
-    return catalogueCall(
-      async () => {
-      const res = await fetch(`${API_BASE}/test-catalogue/tests/${encodeURIComponent(testId)}`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse(res);
-      },
-      () => localCatalogue.get(testId)
-    );
+  reorderTestParameters(testId, orderedParamIds) {
+    return request(`/test-catalogue/tests/${encodeURIComponent(testId)}/parameters/reorder`, 'PUT', { orderedParamIds });
   },
-
-  async createCatalogueTest(category, payload) {
-    return catalogueCall(
-      async () => {
-      const cat = encodeURIComponent(category || 'Others');
-      const res = await fetch(`${API_BASE}/test-catalogue/categories/${cat}/tests`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(payload),
-      });
-      return handleResponse(res);
-      },
-      () => localCatalogue.create(category, payload)
-    );
+  addCatalogueParameter(testId, payload) {
+    return request(`/test-catalogue/tests/${encodeURIComponent(testId)}/parameters`, 'POST', payload);
   },
-
-  async updateCatalogueTest(testId, payload) {
-    return catalogueCall(
-      async () => {
-      const res = await fetch(`${API_BASE}/test-catalogue/tests/${encodeURIComponent(testId)}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(payload),
-      });
-      return handleResponse(res);
-      },
-      () => localCatalogue.update(testId, payload)
-    );
+  updateCatalogueParameter(testId, paramId, payload) {
+    return request(`/test-catalogue/tests/${encodeURIComponent(testId)}/parameters/${encodeURIComponent(paramId)}`, 'PUT', payload);
   },
-
-  async deleteCatalogueTest(testId) {
-    return catalogueCall(
-      async () => {
-      const res = await fetch(`${API_BASE}/test-catalogue/tests/${encodeURIComponent(testId)}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-      });
-      return handleResponse(res);
-      },
-      () => localCatalogue.remove(testId)
-    );
-  },
-
-  async reorderCatalogueCategories(orderedCategoryNames) {
-    return catalogueCall(
-      async () => {
-      const res = await fetch(`${API_BASE}/test-catalogue/categories/reorder`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ orderedCategoryNames }),
-      });
-      return handleResponse(res);
-      },
-      () => localCatalogue.reorderCategories(orderedCategoryNames)
-    );
-  },
-
-  async reorderCategoryTests(category, orderedTestIds) {
-    return catalogueCall(
-      async () => {
-      const cat = encodeURIComponent(category || 'All');
-      const res = await fetch(`${API_BASE}/test-catalogue/categories/${cat}/reorder`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ orderedTestIds }),
-      });
-      return handleResponse(res);
-      },
-      () => localCatalogue.reorderTests(category, orderedTestIds)
-    );
-  },
-
-  async reorderTestParameters(testId, orderedParamIds) {
-    return catalogueCall(
-      async () => {
-      const res = await fetch(`${API_BASE}/test-catalogue/tests/${encodeURIComponent(testId)}/parameters/reorder`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ orderedParamIds }),
-      });
-      return handleResponse(res);
-      },
-      () => localCatalogue.reorderParameters(testId, orderedParamIds)
-    );
-  },
-
-  async addCatalogueParameter(testId, payload) {
-    return catalogueCall(
-      async () => {
-      const res = await fetch(`${API_BASE}/test-catalogue/tests/${encodeURIComponent(testId)}/parameters`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(payload),
-      });
-      return handleResponse(res);
-      },
-      () => localCatalogue.addParameter(testId, payload)
-    );
-  },
-
-  async updateCatalogueParameter(testId, paramId, payload) {
-    return catalogueCall(
-      async () => {
-      const res = await fetch(
-        `${API_BASE}/test-catalogue/tests/${encodeURIComponent(testId)}/parameters/${encodeURIComponent(paramId)}`,
-        {
-          method: 'PUT',
-          headers: getAuthHeaders(),
-          body: JSON.stringify(payload),
-        }
-      );
-      return handleResponse(res);
-      },
-      () => localCatalogue.updateParameter(testId, paramId, payload)
-    );
-  },
-
-  async removeCatalogueParameter(testId, paramId) {
-    return catalogueCall(
-      async () => {
-      const res = await fetch(
-        `${API_BASE}/test-catalogue/tests/${encodeURIComponent(testId)}/parameters/${encodeURIComponent(paramId)}`,
-        {
-          method: 'DELETE',
-          headers: getAuthHeaders(),
-        }
-      );
-      return handleResponse(res);
-      },
-      () => localCatalogue.removeParameter(testId, paramId)
-    );
+  removeCatalogueParameter(testId, paramId) {
+    return request(`/test-catalogue/tests/${encodeURIComponent(testId)}/parameters/${encodeURIComponent(paramId)}`, 'DELETE');
   },
 };

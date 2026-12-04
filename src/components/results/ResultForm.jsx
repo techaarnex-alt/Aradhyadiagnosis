@@ -6,8 +6,6 @@ import { useCalculationPreview } from './useCalculationPreview';
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   LuGripVertical,
-  LuArrowUp,
-  LuArrowDown,
   LuSave,
   LuCheck,
   LuCircleAlert,
@@ -114,19 +112,6 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
   const [savingOrder, setSavingOrder] = useState(false);
   const [orderError, setOrderError] = useState('');
   const [orderSuccess, setOrderSuccess] = useState(false);
-
-  const moveRow = (index, delta) => {
-    const target = index + delta;
-    if (target < 0 || target >= orderedRows.length) return;
-    const next = [...orderedRows];
-    const temp = next[index];
-    next[index] = next[target];
-    next[target] = temp;
-    setOrderedRows(next);
-    setIsDirtyOrder(true);
-    setOrderError('');
-    setOrderSuccess(false);
-  };
 
   const handleDragStart = (e, index) => {
     setDragIndex(index);
@@ -279,7 +264,7 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
       {/* Reorder Toolbar */}
       <div className="result-order-toolbar">
         <p className="reorder-instructions">
-          <LuGripVertical /> Drag rows or use arrows to adjust investigation sequence for results and report.
+          <LuGripVertical /> Drag rows to change the test order in results and the report.
         </p>
         <div className="order-actions-group">
           {orderSuccess && (
@@ -382,26 +367,6 @@ export default function ResultForm({ report: originalReport, patient, onFinalise
                         <LuGripVertical />
                       </span>
                       <span className="row-order-badge">#{index + 1}</span>
-                      <div className="row-arrow-buttons">
-                        <button
-                          type="button"
-                          className="row-arrow-btn"
-                          disabled={index === 0}
-                          onClick={() => moveRow(index, -1)}
-                          title="Move up"
-                        >
-                          <LuArrowUp />
-                        </button>
-                        <button
-                          type="button"
-                          className="row-arrow-btn"
-                          disabled={index === orderedRows.length - 1}
-                          onClick={() => moveRow(index, 1)}
-                          title="Move down"
-                        >
-                          <LuArrowDown />
-                        </button>
-                      </div>
                     </div>
                   </td>
                   <td>

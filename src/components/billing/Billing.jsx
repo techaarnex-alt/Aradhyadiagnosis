@@ -16,6 +16,10 @@ export default function Billing({
   const patients = propPatients || app.data.patients;
   const onCollect = propOnCollect || app.collectPayment;
   const onInvoice = propOnInvoice || app.openInvoice;
+  const paymentMethods =
+    app.metadata?.paymentMethods?.length
+      ? app.metadata.paymentMethods
+      : ['Cash', 'UPI', 'Card', 'Net Banking', 'Other'];
 
   const [selectedReportId, setSelectedReportId] = useState(() => {
     if (!reports.length) return '';
@@ -133,7 +137,10 @@ export default function Billing({
     event?.preventDefault?.();
     if (!activeReport || isCollected) return;
     if (numCollecting <= 0) {
-      alert('Please enter an amount to collect.');
+      app.setNotice?.({
+        message: 'Please enter an amount to collect.',
+        type: 'warning',
+      });
       return;
     }
     setJustCollectedId(activeReport.id);
@@ -440,11 +447,11 @@ export default function Billing({
               onChange={(e) => setPaymentMode(e.target.value)}
               disabled={isCollected}
             >
-              <option value="Cash">Cash</option>
-              <option value="UPI">UPI</option>
-              <option value="Card">Card</option>
-              <option value="Net Banking">Net Banking</option>
-              <option value="Other">Other</option>
+              {paymentMethods.map((method) => (
+                <option key={method} value={method}>
+                  {method}
+                </option>
+              ))}
             </select>
           </div>
 

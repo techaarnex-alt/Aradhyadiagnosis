@@ -2,7 +2,7 @@ import FormulaManagement from './FormulaManagement';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../api';
-import CategoryNav, { REQUIRED_CATEGORIES } from './CategoryNav';
+import CategoryNav from './CategoryNav';
 import CatalogueTable from './CatalogueTable';
 import TestView from './TestView';
 import TestEdit from './TestEdit';
@@ -39,6 +39,15 @@ const parseCataloguePath = () => {
 
   return { mode: 'list', category, testId: null };
 };
+
+function scheduleCatalogueLoad(load) {
+  let active = true;
+  // Let StrictMode clean up its first effect before starting the request.
+  queueMicrotask(() => {
+    if (active) load(() => active);
+  });
+  return () => { active = false; };
+}
 
 export default function TestCatalogue() {
   const formulaId = new URLSearchParams(window.location.search).get('formula');
@@ -82,23 +91,22 @@ export default function TestCatalogue() {
   }, []);
 
   // Fetch categories & dynamic counts
-  const fetchCategories = useCallback(async () => {
+  const fetchCategories = useCallback(async (isActive = () => true) => {
     try {
       setCategoriesLoading(true);
       const data = await api.getCatalogueCategories();
-      setCategoriesData(data || { categories: [], totals: {} });
-      setCategoriesLoading(false);
+      if (isActive()) setCategoriesData(data || { categories: [], totals: {} });
     } catch {
-      setCategoriesLoading(false);
+      // Keep the previous categories available when a refresh fails.
+    } finally {
+      if (isActive()) setCategoriesLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    fetchCategories();
-  }, [fetchCategories]);
+  useEffect(() => scheduleCatalogueLoad(fetchCategories), [fetchCategories]);
 
   // Fetch tests for current category and filters
-  const fetchTests = useCallback(async () => {
+  const fetchTests = useCallback(async (isActive = () => true) => {
     if (route.mode !== 'list') return;
 
     try {
@@ -112,6 +120,7 @@ export default function TestCatalogue() {
       if (statusFilter !== 'all') params.status = statusFilter;
 
       const res = await api.getCatalogueTests(route.category, params);
+      if (!isActive()) return;
       setTests(Array.isArray(res) ? res : (res?.tests || []));
       if (res?.pagination) {
         setPagination(res.pagination);
@@ -123,15 +132,14 @@ export default function TestCatalogue() {
           pages: 1,
         });
       }
-      setTestsLoading(false);
     } catch {
-      setTestsLoading(false);
+      // Keep the previous list available when a refresh fails.
+    } finally {
+      if (isActive()) setTestsLoading(false);
     }
   }, [route.mode, route.category, currentPage, pageSize, searchQuery, testTypeFilter, statusFilter]);
 
-  useEffect(() => {
-    fetchTests();
-  }, [fetchTests]);
+  useEffect(() => scheduleCatalogueLoad(fetchTests), [fetchTests]);
 
   // Reset pagination when category, search or filters change
   const handleCategorySelect = (cat) => {
@@ -331,6 +339,7 @@ export default function TestCatalogue() {
           <TestEdit
             testId={route.testId}
             category={route.category}
+            categories={categoriesData.categories}
             isNew={route.mode === 'new'}
             onBack={() => {
               if (route.mode === 'edit') {

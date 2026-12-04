@@ -1,81 +1,28 @@
-import {
-  STORAGE_KEY,
-  CATALOGUE_VERSION,
-  TEST_GROUPS,
-  GROUP_CATEGORIES,
-} from '../constants';
-import { ARADHYA_TESTS } from '../constants/testCatalogue';
-
 export const testKey = (name) =>
-  String(name).trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  String(name || '')
+    .trim()
+    .toLowerCase();
 
-export const categoryForTest = (name, testGroups = TEST_GROUPS) => {
-  const groups = Array.isArray(testGroups) && testGroups.length ? testGroups : TEST_GROUPS;
-  const group = groups.find((item) => (item.tests || []).includes(name));
-  return GROUP_CATEGORIES[group?.id] || 'General';
+export const categoryForTest = (name, testGroups = []) => {
+  const key = testKey(name);
+  const group = (testGroups || []).find((item) =>
+    (item.tests || []).some((test) => testKey(typeof test === 'object' ? test.name : test) === key)
+  );
+  return group ? group.name : 'General';
 };
 
-export const catalogueDetails = (test) => ({
-  id: test.id || test.backendId || test._id || test.name || test.investigation,
-  backendId: test.backendId || test._id || (test.id && String(test.id).length === 24 ? test.id : undefined),
+export const catalogueDetails = (test = {}) => ({
+  id: test.id || test.backendId || test._id || '',
+  backendId: test.backendId || test._id || test.id || '',
   code: test.code || test.testCode || '',
-  testCode: test.testCode || test.code || '',
-  name: test.name || test.investigation || '',
-  investigation: test.investigation || test.name || '',
-  unit: test.unit || test.units || '',
-  range: test.range || test.referenceRange || '',
-  referenceRange: test.referenceRange || test.range || '',
-  category: String(test.category || '').trim() || categoryForTest(test.name || test.investigation),
-  rate: Math.max(0, Number(test.rate ?? (test.pricing?.mrp !== undefined ? test.pricing.mrp : test.price) ?? 0) || 0),
-  alertable: test.alertable !== false,
-  method: test.method || '',
-  sampleInstructions: test.sampleInstructions || '',
+  name: String(test.name || test.investigation || '').trim(),
+  category: String(test.category || 'General').trim() || 'General',
+  unit: String(test.unit || '').trim(),
+  range: String(test.range || test.referenceRange || '').trim(),
+  defaultResult: String(test.defaultResult || '').trim(),
+  rate: Math.max(0, Number(test.rate) || 0),
+  alertable: Boolean(test.alertable ?? true),
 });
-
-// Adds the built-in Aradhya catalogue (every test with its reference range and rate)
-// to the saved list. It runs when nothing is saved yet or the catalogue version moved
-// on; tests the user already has keep their own values and only gain what was blank.
-export const withDefaultCatalogue = (saved = [], reseed = false) => {
-  if (saved.length && !reseed) return saved;
-  const known = new Map(saved.map((test) => [testKey(test.name || test.investigation), test]));
-  const merged = saved.map((test) => ({ ...test }));
-  ARADHYA_TESTS.forEach(([name, category, unit, range, rate]) => {
-    const key = testKey(name);
-    const existing = known.get(key);
-    if (!existing) {
-      merged.push({ name, category, unit, range, rate });
-      return;
-    }
-    const target = merged.find((test) => testKey(test.name || test.investigation) === key);
-    if (!target) return;
-    if (!(target.unit || target.units)) target.unit = unit;
-    if (!(target.range || target.referenceRange)) target.range = range;
-    if (!Number(target.rate || 0)) target.rate = rate;
-  });
-  return merged;
-};
-
-export const mergeCatalogue = (savedTests = [], applyCurrentReferences = false) => {
-  const saved = savedTests.map(catalogueDetails);
-  const map = new Map();
-  saved.forEach((test) => {
-    const key = testKey(test.name);
-    if (!key) return;
-    const existing = map.get(key);
-    if (!existing) {
-      map.set(key, test);
-    } else {
-      map.set(key, {
-        ...existing,
-        ...test,
-        rate: Number(test.rate || 0) > 0 ? Number(test.rate) : Number(existing.rate || 0),
-        id: test.backendId || test.id || existing.id,
-        backendId: test.backendId || existing.backendId,
-      });
-    }
-  });
-  return Array.from(map.values());
-};
 
 export const date = () =>
   new Intl.DateTimeFormat('en-IN', {
@@ -84,29 +31,21 @@ export const date = () =>
     year: 'numeric',
   }).format(new Date());
 
-export const formatDisplayDate = (d = new Date()) => {
-  try {
-    const dt = d instanceof Date ? d : new Date(d);
-    const day = dt.getDate();
-    const month = dt.toLocaleString('en-US', { month: 'short' });
-    const year = dt.getFullYear();
-    return `${day} ${month} ${year}`;
-  } catch {
-    return '23 Nov 2026';
-  }
-};
+export const formatDisplayDate = (d = new Date()) =>
+  new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(d instanceof Date ? d : new Date(d));
 
 export const makeId = (prefix, count) =>
   `${prefix}-${String(count + 1).padStart(4, '0')}`;
 
 export const dateFromRecord = (value) => {
   if (!value) return null;
-  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
-  const str = String(value).trim();
-  const parts = str.split(/[/.-]/).map(Number);
-  if (parts.length === 3 && parts.every(Number.isFinite)) {
-    if (parts[0] > 1000) return new Date(parts[0], parts[1] - 1, parts[2]);
-    return new Date(parts[2], parts[1] - 1, parts[0]);
+  if (typeof value === 'string' && /^\d{2}\/\d{2}\/\d{4}$/.test(value)) {
+    const [day, month, year] = value.split('/');
+    return new Date(`${year}-${month}-${day}T00:00:00`);
   }
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
@@ -114,270 +53,155 @@ export const dateFromRecord = (value) => {
 
 export const isToday = (value) => {
   if (!value) return false;
-  const todayFormatted = date();
-  if (typeof value === 'string' && value.trim() === todayFormatted) return true;
-  const d = dateFromRecord(value);
-  if (!d || Number.isNaN(d.getTime())) return false;
-  const now = new Date();
-  return (
-    d.getDate() === now.getDate() &&
-    d.getMonth() === now.getMonth() &&
-    d.getFullYear() === now.getFullYear()
-  );
+  if (typeof value === 'string' && /^\d{2}\/\d{2}\/\d{4}$/.test(value)) {
+    return value === date();
+  }
+  const parsed = dateFromRecord(value);
+  if (!parsed) return false;
+  return parsed.toDateString() === new Date().toDateString();
 };
 
-export const startOfDay = (value) =>
-  new Date(value.getFullYear(), value.getMonth(), value.getDate());
+export const startOfDay = (value = new Date()) => {
+  const result = new Date(value);
+  result.setHours(0, 0, 0, 0);
+  return result;
+};
 
-export const earningsForPeriod = (reports, doctorId, since) =>
-  reports.reduce((total, report) => {
-    const createdOn = dateFromRecord(report.createdOn);
-    const matches =
-      report.doctorId === doctorId ||
-      (report.doctorBackendId && report.doctorBackendId === doctorId);
-    if (!matches || !createdOn || createdOn < since) return total;
-    return (
-      total +
-      (Number(report.fee || 0) * Number(report.doctorPercentage || 0)) / 100
-    );
+export const earningsForPeriod = (reports = [], doctorId, since) =>
+  (reports || []).reduce((total, report) => {
+    if (report.doctorId !== doctorId) return total;
+    const created = dateFromRecord(report.registeredOn || report.createdAt);
+    if (!created || created < since) return total;
+    const pct = Number(report.doctorPercentage ?? 0);
+    return total + ((Number(report.fee) || 0) * pct) / 100;
   }, 0);
 
-export const patientName = (patient) =>
-  [patient?.title, patient?.name].filter(Boolean).join(' ');
+export const patientName = (patient) => {
+  if (!patient) return '';
+  return [patient.title, patient.name].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+};
 
-export const genderForTitle = (title) =>
-({ 'Mr.': 'Male', 'Mrs.': 'Female', 'Ms.': 'Female', Master: 'Male' }[title] ||
-  '');
+export const genderForTitle = (title) => {
+  if (title === 'Mr.') return 'Male';
+  if (title === 'Mrs.' || title === 'Ms.') return 'Female';
+  return 'Other';
+};
 
 export const numberFrom = (value) => {
-  const match = String(value ?? '')
-    .replace(/,/g, '')
-    .match(/[-+]?\d*\.?\d+/);
+  const match = String(value || '').match(/-?\d+(\.\d+)?/);
   return match ? Number(match[0]) : null;
 };
 
 export const referralPercentage = (value) => {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? Math.min(100, Math.max(0, parsed)) : 0;
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return 0;
+  return Math.min(100, Math.max(0, Math.round(numeric * 100) / 100));
 };
 
 export const normaliseDoctor = (doctor = {}, index = 0) => ({
-  ...doctor,
-  id: String(
-    doctor.id ||
-    `legacy-doctor-${index}-${String(doctor.name || doctor.doctorName || '')
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')}`
-  ),
-  doctorCode: String(
-    doctor.doctorCode ||
-    doctor.code ||
-    `DR-${String(index + 1).padStart(3, '0')}`
-  ),
-  name: String(doctor.name || doctor.doctorName || '').trim(),
-  specialty: String(doctor.specialty || doctor.specialisation || '').trim(),
-  mobile: String(doctor.mobile || doctor.phone || '').trim(),
-  address: String(doctor.address || doctor.clinicAddress || '').trim(),
-  referralPercentage: referralPercentage(
-    doctor.referralPercentage ?? doctor.percentage ?? doctor.commissionPercentage
-  ),
+  id: doctor.id || doctor._id || doctor.backendId || `doc-${index + 1}`,
+  backendId: doctor.backendId || doctor._id || doctor.id || '',
+  doctorCode: doctor.doctorCode || '',
+  name: String(doctor.name || '').trim(),
+  specialty: String(doctor.specialty || '').trim(),
+  mobile: String(doctor.mobile || '').trim(),
+  address: String(doctor.address || '').trim(),
+  referralPercentage: referralPercentage(doctor.referralPercentage),
+  earnings: doctor.earnings || {
+    today: 0,
+    week: 0,
+    month: 0,
+    total: 0,
+    reportCount: 0,
+    totalBilled: 0,
+  },
 });
 
-export const mergeDoctors = (savedDoctors = []) => {
-  const doctors = savedDoctors
-    .map(normaliseDoctor)
-    .filter((doctor) => doctor.name);
-  const map = new Map();
-  doctors.forEach((doc) => {
-    const key = (doc.name || '').trim().toLowerCase();
-    if (!key) return;
-    if (!map.has(key)) {
-      map.set(key, doc);
-    } else {
-      map.set(key, { ...map.get(key), ...doc });
-    }
-  });
-  return Array.from(map.values());
-};
-
-export const normalise = (value = {}) => ({
-  catalogueVersion: CATALOGUE_VERSION,
-  patients: Array.isArray(value.patients)
-    ? value.patients.map((patient) => ({
-      ...patient,
-      sampleType: patient.sampleType || 'Blood',
-      registeredOn:
-        patient.registeredOn || patient.createdOn || date(),
-    }))
-    : [],
-  reports: Array.isArray(value.reports)
-    ? value.reports.map((report) => ({
-      ...report,
-      sampleType: report.sampleType || 'Blood',
-      registeredOn:
-        report.registeredOn || report.createdOn || date(),
-      collectedOn:
-        report.collectedOn || report.createdOn || date(),
-      reportedOn: report.reportedOn || '',
-      fee: Number(report.fee || 0),
-      discount: Number(report.discount || 0),
-      paid: Number(report.paid || 0),
-      paymentMethod: report.paymentMethod || 'Cash',
-      testGroups: Array.isArray(report.testGroups)
-        ? report.testGroups
-        : [],
-      tests: Array.isArray(report.tests) ? report.tests : [],
-    }))
-    : [],
-  doctors: mergeDoctors(
-    Array.isArray(value.doctors) ? value.doctors : []
-  ),
-  tests: mergeCatalogue(
-    withDefaultCatalogue(
-      Array.isArray(value.tests) ? value.tests : [],
-      Number(value.catalogueVersion || 0) < CATALOGUE_VERSION
-    ),
-    Number(value.catalogueVersion || 0) < CATALOGUE_VERSION
-  ),
-});
-
-export const load = () => {
+export const printDocument = (name) => {
+  const previous = document.title;
+  document.title = name;
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) return normalise(JSON.parse(saved));
-    return normalise();
-  } catch {
-    return normalise();
+    window.print();
+  } finally {
+    window.title = previous;
+    document.title = previous;
   }
 };
 
-export const printDocument = (name) => {
-  const originalTitle = document.title;
-  // Temporarily clear the document title so browsers don't print the title in the header
-  document.title = ' ';
-  window.print();
-  // window.setTimeout(() => {
-  //   document.title = originalTitle;
-  // }, 1000);
-};
-
 export const sortTestsByCatalogueOrder = (items = [], testGroups = []) => {
-  if (!Array.isArray(items) || items.length <= 1) return items;
-  if (!Array.isArray(testGroups) || testGroups.length === 0) return items;
+  if (!Array.isArray(items) || items.length <= 1 || !Array.isArray(testGroups) || testGroups.length === 0) {
+    return items;
+  }
 
-  const orderMap = new Map();
+  const groupRankMap = new Map();
+  const testRankMap = new Map();
 
-  const setEntry = (key, entry) => {
-    if (!key) return;
-    const strKey = String(key).trim();
-    if (!strKey) return;
-    if (!orderMap.has(strKey)) orderMap.set(strKey, entry);
-    const norm = testKey(strKey);
-    if (norm && !orderMap.has(norm)) orderMap.set(norm, entry);
-  };
+  const sortedGroups = [...testGroups].sort((a, b) => (a.order || 999) - (b.order || 999));
 
-  testGroups.forEach((g, gIdx) => {
-    if (!g) return;
-    const catOrder = Number.isFinite(g.order) ? g.order : gIdx + 1;
-    const categoryName = g.name || 'General';
+  sortedGroups.forEach((group, gIdx) => {
+    const gOrder = group.order !== undefined ? group.order : gIdx + 1;
+    const groupNameLower = (group.name || '').toLowerCase();
+    groupRankMap.set(groupNameLower, gOrder);
 
-    setEntry(g.name, { catOrder, testOrder: 0, paramOrder: 0, category: categoryName });
-    if (g._id) setEntry(String(g._id), { catOrder, testOrder: 0, paramOrder: 0, category: categoryName });
-    if (g.id) setEntry(String(g.id), { catOrder, testOrder: 0, paramOrder: 0, category: categoryName });
+    const testsList = Array.isArray(group.tests) ? group.tests : [];
+    const sortedTests = [...testsList].sort((a, b) => (a.order || 999) - (b.order || 999));
 
-    const tests = Array.isArray(g.catalogTests)
-      ? g.catalogTests
-      : Array.isArray(g.tests)
-      ? g.tests
-      : [];
+    sortedTests.forEach((t, tIdx) => {
+      if (!t || typeof t !== 'object') return;
+      const tOrder = t.order !== undefined ? t.order : tIdx + 1;
+      const tId = String(t.id || t._id || '');
+      const tName = (t.name || '').toLowerCase();
 
-    tests.forEach((t, tIdx) => {
-      if (!t) return;
-      const testOrder = typeof t === 'object' && Number.isFinite(t.order) ? t.order : tIdx + 1;
-      const tName = typeof t === 'string' ? t : t.name || t.investigation || '';
-      const tId = typeof t === 'object' ? (t._id || t.id) : null;
+      if (tId) testRankMap.set(tId, { groupOrder: gOrder, testOrder: tOrder, paramOrder: 0 });
+      if (tName) testRankMap.set(`name:${tName}`, { groupOrder: gOrder, testOrder: tOrder, paramOrder: 0 });
 
-      if (typeof t === 'object' && Array.isArray(t.parameters) && t.parameters.length > 0) {
-        t.parameters.forEach((p, pIdx) => {
-          if (!p) return;
-          const paramOrder = Number.isFinite(p.order) ? p.order : pIdx + 1;
-          const pName = p.name || '';
-          const pTestId = p.testId ? (p.testId.$oid || String(p.testId)) : null;
-          const pId = p._id ? (p._id.$oid || String(p._id)) : p.id;
+      if (Array.isArray(t.parameters)) {
+        const sortedParams = [...t.parameters].sort((a, b) => (a.order || 999) - (b.order || 999));
+        sortedParams.forEach((p, pIdx) => {
+          const pOrder = p.order !== undefined ? p.order : pIdx + 1;
+          const pId = String(p.id || p._id || '');
+          const pName = (p.name || '').toLowerCase();
 
-          const pEntry = {
-            catOrder,
-            testOrder,
-            paramOrder,
-            category: categoryName,
-            parentTestName: tName,
-          };
-
-          if (pName) setEntry(pName, pEntry);
-          if (pTestId) setEntry(pTestId, pEntry);
-          if (pId) setEntry(pId, pEntry);
+          if (pId) {
+            testRankMap.set(`param:${pId}`, { groupOrder: gOrder, testOrder: tOrder, paramOrder: pOrder });
+          }
+          if (pName && !testRankMap.has(`name:${pName}`)) {
+            testRankMap.set(`name:${pName}`, { groupOrder: gOrder, testOrder: tOrder, paramOrder: pOrder });
+          }
         });
       }
-
-      const tEntry = {
-        catOrder,
-        testOrder,
-        paramOrder: 0,
-        category: categoryName,
-      };
-      if (tName) setEntry(tName, tEntry);
-      if (typeof t === 'object' && t.shortName) setEntry(t.shortName, tEntry);
-      if (tId) setEntry(String(tId), tEntry);
     });
   });
 
-  const getOrderTuple = (testItem) => {
-    const DEFAULT_ORDER = 99999;
-    if (!testItem) return { catOrder: DEFAULT_ORDER, testOrder: DEFAULT_ORDER, paramOrder: DEFAULT_ORDER };
+  const getRank = (item, originalIdx) => {
+    const itemCategoryLower = (item.categorySnapshot || item.category || '').toLowerCase();
+    const catRank = groupRankMap.has(itemCategoryLower) ? groupRankMap.get(itemCategoryLower) : 9999;
 
-    const idCandidates = [
-      testItem.testId ? String(testItem.testId) : null,
-      testItem.reportItemId ? String(testItem.reportItemId) : null,
-      testItem._id ? String(testItem._id) : null,
-      testItem.id ? String(testItem.id) : null,
-    ].filter(Boolean);
+    const paramId = String(item.parameterDefId || '');
+    const bookableId = String(item.bookableTestId || item.testId || '');
+    const nameLower = (item.testNameSnapshot || item.name || '').toLowerCase();
 
-    for (const id of idCandidates) {
-      if (orderMap.has(id)) return orderMap.get(id);
+    if (paramId && testRankMap.has(`param:${paramId}`)) {
+      return { ...testRankMap.get(`param:${paramId}`), originalIdx };
+    }
+    if (bookableId && testRankMap.has(bookableId)) {
+      const rank = testRankMap.get(bookableId);
+      return { ...rank, paramOrder: item.displayOrder || originalIdx };
+    }
+    if (nameLower && testRankMap.has(`name:${nameLower}`)) {
+      return { ...testRankMap.get(`name:${nameLower}`), originalIdx };
     }
 
-    const nameCandidates = [
-      testItem.testNameSnapshot,
-      testItem.name,
-      testItem.investigation,
-    ].filter(Boolean);
-
-    for (const name of nameCandidates) {
-      const rawKey = String(name).trim();
-      if (orderMap.has(rawKey)) return orderMap.get(rawKey);
-      const normKey = testKey(rawKey);
-      if (orderMap.has(normKey)) return orderMap.get(normKey);
-    }
-
-    const cat = testItem.categorySnapshot || testItem.category || '';
-    if (cat) {
-      const catEntry = orderMap.get(cat) || orderMap.get(testKey(cat));
-      if (catEntry) {
-        return { catOrder: catEntry.catOrder, testOrder: DEFAULT_ORDER, paramOrder: DEFAULT_ORDER };
-      }
-    }
-
-    return { catOrder: DEFAULT_ORDER, testOrder: DEFAULT_ORDER, paramOrder: DEFAULT_ORDER };
+    return { groupOrder: catRank, testOrder: 9999, paramOrder: item.displayOrder || originalIdx, originalIdx };
   };
 
-  return [...items].sort((a, b) => {
-    const orderA = getOrderTuple(a);
-    const orderB = getOrderTuple(b);
-
-    if (orderA.catOrder !== orderB.catOrder) return orderA.catOrder - orderB.catOrder;
-    if (orderA.testOrder !== orderB.testOrder) return orderA.testOrder - orderB.testOrder;
-    if (orderA.paramOrder !== orderB.paramOrder) return orderA.paramOrder - orderB.paramOrder;
-    return 0;
-  });
+  return [...items]
+    .map((item, idx) => ({ item, idx, rank: getRank(item, idx) }))
+    .sort((a, b) => {
+      if (a.rank.groupOrder !== b.rank.groupOrder) return a.rank.groupOrder - b.rank.groupOrder;
+      if (a.rank.testOrder !== b.rank.testOrder) return a.rank.testOrder - b.rank.testOrder;
+      if (a.rank.paramOrder !== b.rank.paramOrder) return a.rank.paramOrder - b.rank.paramOrder;
+      return a.idx - b.idx;
+    })
+    .map((entry) => entry.item);
 };

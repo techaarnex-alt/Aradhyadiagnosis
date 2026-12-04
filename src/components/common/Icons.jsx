@@ -1,20 +1,24 @@
 import React from 'react';
 
-export function AradhyaMark({ compact = false }) {
+export function AradhyaMark({ compact = false, labName = '', tagline = '' }) {
+  const parts = String(labName || '').trim().split(/\s+/).filter(Boolean);
+  const primaryTitle = parts[0]?.toUpperCase() || 'DIAGNOSTIC';
+  const subtitle = parts.slice(1).join(' ') || tagline || 'Laboratory';
+
   return (
     <div
       className={`aradhya-mark ${compact ? 'compact' : ''}`}
-      aria-label="Aradhya Diagnostic"
+      aria-label={labName || 'Diagnostic Laboratory'}
     >
       <span className="logo-image">
         <img
           src={`${import.meta.env.BASE_URL}aradhya-logo.jpeg`}
-          alt="Aradhya Diagnostic logo"
+          alt={labName || 'Laboratory logo'}
         />
       </span>
       <span>
-        <b>ARADHYA</b>
-        <strong>Diagnosis Center</strong>
+        <b>{primaryTitle}</b>
+        <strong>{subtitle}</strong>
       </span>
     </div>
   );
@@ -129,22 +133,22 @@ export function NavIcon({ name }) {
   );
 }
 
-export function DoctorSignature() {
+export function DoctorSignature({ signatoryName = 'Authorised Signatory' }) {
   return (
     <img
       className="doctor-signature-image"
       src={`${import.meta.env.BASE_URL}doctor-signature.png`}
-      alt="Signature of Dr. Priyanshi"
+      alt={`Signature of ${signatoryName}`}
     />
   );
 }
 
-export function LetterheadLogo() {
+export function LetterheadLogo({ labName = 'Laboratory' }) {
   return (
     <img
       className="letterhead-logo"
       src={`${import.meta.env.BASE_URL}aradhya-logo.jpeg`}
-      alt="Aradhya Diagnostic"
+      alt={labName}
     />
   );
 }

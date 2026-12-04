@@ -1,13 +1,15 @@
 import { api } from '../../api';
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { SAMPLE_TYPES } from '../../constants';
 import { patientName } from '../../utils/helpers';
 import { LuSquarePen } from 'react-icons/lu';
 import './EditReportModal.css';
 
 export default function EditReportModal({ report, patient, isOpen, onClose }) {
-  const { updateReport } = useApp();
+  const { updateReport, metadata, syncWithBackend, currentUser } = useApp();
+  const sampleTypes = Array.from(
+    new Set([...(metadata?.sampleTypes || []), ...(report?.sampleType ? [report.sampleType] : [])])
+  );
 
   const [formData, setFormData] = useState({
     status: 'Final',
@@ -18,7 +20,6 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
     tests: [],
   });
 
-  const { currentUser } = useApp();
   const [reopenReason, setReopenReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -67,7 +68,9 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
         setSubmitting(true);
         try {
           await api.reopenReport(report.backendId || report.id, reopenReason);
-          window.location.reload();
+          await syncWithBackend?.();
+          setReopenReason('');
+          onClose();
         } catch (err) { setError(err.message); }
         finally { setSubmitting(false); }
       }}>
@@ -171,7 +174,7 @@ export default function EditReportModal({ report, patient, isOpen, onClose }) {
                 value={formData.sampleType}
                 onChange={handleFieldChange}
               >
-                {SAMPLE_TYPES.map((type) => (
+                {sampleTypes.map((type) => (
                   <option key={type} value={type}>
                     {type}
                   </option>

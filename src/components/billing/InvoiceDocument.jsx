@@ -1,7 +1,5 @@
 import React from 'react';
 import { patientName } from '../../utils/helpers';
-import { DEFAULT_LAB_PROFILE } from '../../constants';
-import { DoctorSignature } from '../common/Icons';
 import './InvoiceDocument.css';
 
 export default function InvoiceDocument({
@@ -12,26 +10,22 @@ export default function InvoiceDocument({
   if (!report) return null;
 
   const rawTests = report.tests || [];
-  
-  // Authoritative line items:
-  // 1. If report has bookedServices, use them (1 line item per booked service or panel)
-  // 2. Else if report has invoice.itemSnapshots, use them
-  // 3. Else fallback to report.tests with explicit test rates
+
   const lineItems = Array.isArray(report.bookedServices) && report.bookedServices.length > 0
     ? report.bookedServices.map((s) => ({
         name: s.name,
-        rate: Number(s.rateSnapshot != null ? s.rateSnapshot : (s.name?.toLowerCase() === 'hemoglobin' ? 500 : 0)),
+        rate: Number(s.rateSnapshot ?? 0),
         testType: s.testType,
       }))
     : (Array.isArray(report.invoice?.itemSnapshots) && report.invoice.itemSnapshots.length > 0
         ? report.invoice.itemSnapshots.map((s) => ({
             name: s.testName,
-            rate: Number(s.rate != null ? s.rate : (s.testName?.toLowerCase() === 'hemoglobin' ? 500 : 0)),
+            rate: Number(s.rate ?? 0),
             testType: s.testType,
           }))
         : rawTests.map((t) => ({
             name: t.name,
-            rate: Number(t.rate != null ? t.rate : t.rateSnapshot != null ? t.rateSnapshot : (t.name?.toLowerCase() === 'hemoglobin' ? 500 : 0)),
+            rate: Number(t.rate ?? t.rateSnapshot ?? 0),
             testType: t.testType,
           }))
       );
@@ -42,18 +36,18 @@ export default function InvoiceDocument({
   const paid = Number(report.paid || 0);
   const netFee = Math.max(0, fee - discount);
   const due = Math.max(0, netFee - paid);
-  const invoiceNo = `AD/INV/${String(report.number || '')
-    .replace(/\D/g, '')
-    .padStart(4, '0')}`;
-  const labPhones =
-    labProfile.phones && labProfile.phones.length
-      ? labProfile.phones.join(', ')
-      : DEFAULT_LAB_PROFILE.phones.join(', ');
-  const labEmail = labProfile.email || DEFAULT_LAB_PROFILE.email;
-  const labAddress = labProfile.address || DEFAULT_LAB_PROFILE.address;
-  const labName = String(
-    labProfile.name || DEFAULT_LAB_PROFILE.name
-  ).toUpperCase();
+  const labCode = labProfile?.code || 'LAB';
+  const invoiceNo =
+    report.invoice?.invoiceNumber ||
+    report.invoiceNumber ||
+    `${labCode}/INV/${String(report.number || '')
+      .replace(/\D/g, '')
+      .padStart(4, '0')}`;
+  const labPhones = Array.isArray(labProfile?.phones) ? labProfile.phones.join(', ') : '';
+  const labEmail = labProfile?.email || '';
+  const labAddress = labProfile?.address || '';
+  const labDisplayName = labProfile?.name || '';
+  const labName = String(labDisplayName).toUpperCase();
 
   const PAGE_SIZE = 10;
   const chunks = [];
@@ -88,10 +82,12 @@ export default function InvoiceDocument({
               </div>
               <div>
                 <h2>{labName}</h2>
-                <p>{labAddress}</p>
-                <p>
-                  ☎ {labPhones} &nbsp; | &nbsp; {labEmail}
-                </p>
+                {labAddress && <p>{labAddress}</p>}
+                {(labPhones || labEmail) && (
+                  <p>
+                    {[labPhones ? `☎ ${labPhones}` : '', labEmail].filter(Boolean).join('  |  ')}
+                  </p>
+                )}
               </div>
               <div className="invoice-title">
                 <b>TAX INVOICE</b>
@@ -197,7 +193,7 @@ export default function InvoiceDocument({
                 <footer className="invoice-foot">
                   <div>
                     <b>
-                      Thank you for choosing Aradhya Diagnostic.
+                      Thank you for choosing {labDisplayName || 'our laboratory'}.
                     </b>
                     <br />
                     This is a computer-generated invoice and does not require a
@@ -206,10 +202,7 @@ export default function InvoiceDocument({
                     Services once rendered are subject to laboratory terms and
                     conditions.
                   </div>
-                  <div className="invoice-sign">
-                    <DoctorSignature />
-                    <b>Authorised Signatory</b>
-                  </div>
+                  <div className="invoice-sign"><b>Authorised Signature</b></div>
                 </footer>
               </div>
             )}

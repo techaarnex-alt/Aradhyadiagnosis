@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { api } from '../../api';
 import { patientName } from '../../utils/helpers';
+import { normalizeReportItems } from '../../utils/reportRows';
 import { LuSquarePen } from 'react-icons/lu';
 import ReportList from '../reports/ReportList';
 import EditPatientModal from './EditPatientModal';
@@ -19,8 +21,59 @@ export default function PatientRecord() {
 
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editingReport, setEditingReport] = useState(null);
+  const [serverReports, setServerReports] = useState(null);
+
+  useEffect(() => {
+    const id = recordPatient?.backendId || recordPatient?.id;
+    if (!id) {
+      setServerReports(null);
+      return;
+    }
+    let active = true;
+    api
+      .getPatient(id)
+      .then((res) => {
+        if (!active || !res || !Array.isArray(res.reports)) return;
+        setServerReports(
+          res.reports.map((r) => ({
+            id: r._id,
+            backendId: r._id,
+            number: r.reportNumber,
+            patientId: recordPatient.id,
+            patientBackendId: recordPatient.backendId,
+            patientSnapshot: r.patientSnapshot,
+            status: r.status,
+            registeredOn: r.registeredOn,
+            collectedOn: r.collectedOn,
+            reportedOn: r.reportedOn,
+            createdAt: r.createdAt,
+            fee: Number(r.fee || 0),
+            discount: Number(r.discount || 0),
+            paid: Number(r.paid || 0),
+            paymentMethod: r.paymentMethod || 'Cash',
+            doctorId: r.doctorId || '',
+            testGroups: r.testGroupNames || [],
+            version: r.version,
+            bookedServices: r.bookedServices || [],
+            tests: normalizeReportItems(r.items || []),
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [recordPatient?.backendId, recordPatient?.id]);
 
   if (!recordPatient) return null;
+
+  const patientReports =
+    serverReports ||
+    data.reports.filter(
+      (report) =>
+        report.patientId === recordPatient.id ||
+        report.patientBackendId === recordPatient.backendId
+    );
 
   return (
     <div className="page-container patient-record-container">
@@ -118,9 +171,7 @@ export default function PatientRecord() {
       <section className="panel">
         <h2>Report history</h2>
         <ReportList
-          reports={data.reports.filter(
-            (report) => report.patientId === recordPatient.id
-          )}
+          reports={patientReports}
           patients={data.patients}
           onOpen={openReport}
           onEdit={(report) => setEditingReport(report)}
