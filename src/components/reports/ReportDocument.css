@@ -1,0 +1,566 @@
+/* Aradhya Diagnostic — laboratory report layout (A4, one component per page) */
+
+.report-stack {
+  width: 210mm;
+  margin: 0 auto;
+}
+
+.ar-report-page {
+  position: relative;
+  isolation: isolate;
+  width: 210mm;
+  height: 297mm;
+  margin: 0 auto 10mm;
+  padding: 11mm 12mm 13mm;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, #fff 0%, #fdfefd 100%);
+  border: 1px solid #cbd9cf;
+  border-radius: 3px;
+  box-shadow: 0 22px 48px rgba(20, 48, 45, 0.16);
+  font-family: Arial, Helvetica, sans-serif;
+  color: #34373b;
+}
+
+/* Faint logo watermark across the page */
+.ar-report-watermark {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background: url('/aradhya-logo.jpeg') center center / 79% auto no-repeat;
+  opacity: 0.055;
+  pointer-events: none;
+}
+
+.ar-report-inner {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- Letterhead ---------- */
+.ar-letterhead {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22% 45% 33%;
+  align-items: start;
+  height: 42mm;
+  margin: -9mm -12mm 0;
+  overflow: hidden;
+  color: #192525;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.ar-letterhead::before {
+  position: absolute;
+  top: 24mm;
+  right: 0;
+  left: 20%;
+  height: 0.8mm;
+  content: '';
+  background: #264f42;
+}
+
+.ar-letterhead-crest {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 42mm;
+  padding: 7mm 4mm 0 2mm;
+  box-sizing: border-box;
+}
+
+.ar-letterhead-crest::before {
+  position: absolute;
+  z-index: -1;
+  top: -29mm;
+  right: 0;
+  width: 66mm;
+  height: 68mm;
+  border: 0.7mm solid #963f41;
+  border-radius: 50%;
+  content: '';
+  background: #fff;
+  box-shadow: 0.35mm 0.35mm 0 #264f42;
+}
+
+.ar-reg {
+  font: 700 10px/1.1 Arial, sans-serif;
+  white-space: nowrap;
+}
+
+.ar-letterhead-crest .letterhead-logo {
+  display: block;
+  width: 32mm;
+  height: 23mm;
+  border-radius: 70%;
+  object-fit: fill;
+}
+
+.ar-letterhead-name {
+  width: 131%;
+  margin: 7mm 0 0 1mm;
+  transform: scaleX(0.76);
+  transform-origin: left center;
+  font: 900 35px/1 Impact, "Arial Narrow", Arial, sans-serif;
+  white-space: nowrap;
+  color: #a24143;
+}
+
+.ar-letterhead-name strong {
+  font-size: 1.26em;
+  font-weight: inherit;
+  color: #264f42;
+}
+
+.ar-address {
+  min-width: 0;
+  padding: 4mm 3mm 0 0;
+  text-align: right;
+  font: normal 700 10px/1.12 Arial, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.ar-address > div:nth-last-child(-n+2) {
+  margin-top: 1px;
+}
+
+.ar-letterhead-mail { color: #a24143; }
+
+/* ---------- Report banner ---------- */
+.ar-report-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 0 0;
+  padding: 6px 9px;
+  border: 1px solid #a9c4b1;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #eef7f1, #fbfdfc);
+  font: 700 14px Arial, sans-serif; /* report heading */
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #27673a;
+}
+
+.ar-report-banner b {
+  font-size: 8px;
+  letter-spacing: 0.08em;
+  color: #4e625e;
+}
+
+/* ---------- Patient box ---------- */
+.ar-patient-box {
+  display: grid;
+  grid-template-columns: 1.2fr 0.95fr;
+  gap: 20px;
+  margin-top: 10px;
+  padding: 9px 11px;
+  border: 1px solid #708a84;
+  border-radius: 4px;
+  background: rgba(249, 252, 251, 0.82);
+  font-family: Arial, sans-serif;
+  font-size: 14px; /* patient info: Arial bold 10px */
+  font-weight: 700;
+  line-height: 1.7;
+}
+
+.ar-patient-box p {
+  margin: 0;
+}
+
+.ar-patient-box strong {
+  display: inline-block;
+  min-width: 34mm;
+  color: #274a31;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.ar-continuation-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 4px 8px;
+  border-bottom: 2px solid #326c44;
+  font: 700 14px Arial, sans-serif; /* report heading */
+  color: #245d35;
+}
+
+/* ---------- Results table ---------- */
+.ar-report-table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: separate;
+  border-spacing: 0 1.5mm; /* 1.5 mm gap between rows, no table lines */
+  table-layout: fixed;
+  font-family: Arial, sans-serif;
+  font-size: 13px; /* test name, result, unit: Arial 10px */
+  font-weight: 400;
+}
+
+.ar-report-table th {
+  padding: 7px 8px;
+  border: 0;
+  background: #e9f4ec;
+  color: #234f30;
+  font: 700 8.5px Arial, sans-serif;
+  letter-spacing: 0.055em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.ar-report-table th:nth-child(1) {
+  width: 30%;
+}
+.ar-report-table th:nth-child(2) {
+  width: 13%;
+}
+.ar-report-table th:nth-child(3) {
+  width: 12%;
+}
+.ar-report-table th:nth-child(4) {
+  width: 45%;
+}
+
+.ar-report-table th:nth-child(n + 2),
+.ar-report-table td:nth-child(n + 2) {
+  text-align: center;
+}
+
+.ar-report-table th,
+.ar-report-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.ar-report-table td {
+  padding: 2px 8px;
+  border: 0;
+  vertical-align: top;
+}
+
+.ar-report-table .test-name {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: #233f2b;
+}
+
+.ar-method {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 8px;
+  color: #687d79;
+}
+
+.ar-report-table td:nth-child(2) b {
+  font-size: 13px;
+  font-weight: 400; /* normal result: Arial 10px */
+}
+
+/* abnormal result: Arial bold 10px */
+.ar-report-table tr.out-of-range td:nth-child(2) b {
+  color: #000;
+  font-weight: 700;
+}
+
+/* observed value with abnormal flag (H / L) */
+.report-observed {
+  display: grid;
+  grid-template-columns: 1em minmax(0, 1fr);
+  column-gap: 0.7em;
+  align-items: baseline;
+  text-align: left;
+}
+
+.report-observed-flag {
+  grid-column: 1;
+  text-align: center;
+  font-weight: 700;
+}
+
+.report-observed-value {
+  grid-column: 2;
+}
+
+/* abnormal rows: whole row bold */
+.ar-report-table tr.out-of-range td {
+  font-weight: 700;
+}
+
+.ar-report-table tbody tr.out-of-range td:first-child .report-test-name {
+  font-weight: 700;
+}
+
+/* biological reference range: Arial 9.5px */
+.ar-report-table td:nth-child(4) {
+  font-size: 13px;
+}
+
+/* interpretation / notes: Arial 9px */
+.ar-interpretation {
+  font: 400 9px Arial, sans-serif;
+}
+
+.ar-department-row td {
+  padding: 0;
+  border-bottom: 0;
+  background: transparent;
+}
+
+.ar-department {
+  margin: 8px 18%;
+  padding: 4px;
+  border: 1px solid #578264;
+  border-radius: 3px;
+  background: #edf7f0;
+  color: #245d35;
+  font: 700 10.5px Arial, sans-serif; /* test category */
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+
+.ar-end {
+  grid-column: 1 / -1;
+  margin: 0 0 6px;
+  color: #607570;
+  font: 700 8px Arial, sans-serif;
+  letter-spacing: 0.13em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.ar-end::before,
+.ar-end::after {
+  content: '';
+  display: inline-block;
+  width: 16%;
+  margin: 0 8px;
+  border-top: 1px dotted #a1b9a8;
+  vertical-align: middle;
+}
+
+/* ---------- Footer: technicians + pathologist ---------- */
+.ar-sign {
+  position: absolute;
+  z-index: 2;
+  left: 12mm;
+  right: 12mm;
+  bottom: 10mm;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 30px;
+  align-items: end;
+  padding-top: 8px;
+  font-family: Arial, sans-serif;
+  font-size: 10px; /* footer: Arial 8px */
+  line-height: 1.4;
+}
+
+.ar-tech b,
+.ar-path b {
+  font-size: 8px;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  color: #244c30;
+}
+
+.ar-tech .sub {
+  display: block;
+  margin-top: 5px;
+  font-size: 8px;
+}
+
+.technician-signature-space {
+  width: 140px;
+  height: 22px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #777;
+}
+
+.ar-path {
+  text-align: right;
+}
+
+.ar-path .doctor-signature-image {
+  display: block;
+  width: 105px;
+  height: 65px;
+  margin: 0 0 2px auto;
+  object-fit: contain;
+  object-position: right bottom;
+  filter: grayscale(1) contrast(8);
+  mix-blend-mode: multiply;
+}
+
+.ar-path .doctor-title {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.ar-verification {
+  width: 48mm;
+  margin-left: auto;
+  font: 8px/1.35 Arial, sans-serif;
+  color: #657078;
+  text-align: right;
+}
+
+.ar-page-number {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 4mm;
+  font: 400 9px Arial, sans-serif; /* page number */
+  color: #8aa19b;
+}
+
+/* ---------- Print on pre-printed letterhead paper ---------- */
+/* Leave room for the pre-printed header. */
+.without-letterhead .ar-letterhead,
+.without-letterhead .ar-report-banner {
+  display: none;
+}
+
+.without-letterhead .ar-report-page {
+  padding-top: 44mm;
+}
+
+.without-letterhead .ar-patient-box {
+  margin-top: 0;
+}
+
+.report-print-control {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.report-print-control select {
+  height: 38px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid #bfdcc8;
+  font-size: 13px;
+}
+
+@page aradhya-report {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html:has(.preview-container .report-stack),
+  body:has(.preview-container .report-stack),
+  body:has(.preview-container .report-stack) :is(#root, .app-shell, .workspace, .workspace-content, .workspace-main, .preview-container) {
+    display: block !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .preview-head,
+  header.preview-head,
+  .page-head,
+  header.page-head,
+  .report-print-control,
+  .toast,
+  .app-toast {
+    display: none !important;
+  }
+
+  .preview-container,
+  .page-container {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .preview-container .report-stack {
+    page: aradhya-report;
+    box-sizing: border-box !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 210mm !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+
+  .preview-container .ar-report-page {
+    width: 100% !important;
+    max-width: 210mm !important;
+    height: 297mm !important;
+    margin: 0 auto !important;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none !important;
+    page-break-after: always;
+    break-after: page;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .ar-report-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .ar-report-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .ar-report-watermark {
+    opacity: 0.045;
+  }
+}
+
+@media (max-width: 760px) {
+  .ar-report-page {
+    min-width: 0;
+  }
+}
+
+.report-stack.pdf-export .report-paper {
+  margin: 0;
+  box-shadow: none;
+}
+
+.report-table .report-observed-value,
+.report-table .report-narrative-row td,
+.report-table .report-row-remark {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.report-table .report-narrative-row td[colspan] {
+  text-align: left;
+}
+
+.report-stack.pdf-export .ar-report-page {
+  margin: 0;
+  box-shadow: none;
+}
+
+.ar-report-table .report-observed-value,
+.ar-report-table .report-narrative-row td,
+.ar-report-table .report-row-remark {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ar-report-table .report-narrative-row td[colspan] {
+  text-align: left;
+}
